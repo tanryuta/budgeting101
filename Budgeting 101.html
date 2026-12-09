@@ -120,8 +120,9 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
 .fc-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .fc-in label{font-size:.85rem;color:var(--muted);display:flex;flex-direction:column;gap:4px}
 .fc-in input{width:100%}
-#fcSvg{margin:14px 0 0}
+#fcSvg{margin:14px 0 0;touch-action:pan-y;cursor:crosshair}
 #forecast{margin-top:22px}
+#importer{margin-top:22px}.imp-sel{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}.cmp td .imp-sel{width:auto;min-width:130px}
 </style>
 </head>
 <body>
@@ -178,12 +179,12 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
       <label>Starting balance ($)<input id="fc-bal" type="number" step="1"></label>
       <label>Income growth (%/yr)<input id="fc-gi" type="number" step="0.1"></label>
       <label>Expense growth (%/yr)<input id="fc-ge" type="number" step="0.1"></label>
-      <label>Months ahead (1–36)<input id="fc-n" type="number" min="1" max="36" step="1"></label>
+      
       <label>What-if: cut expenses (%)<input id="fc-cut" type="number" min="0" max="100" step="1"></label>
     </div>
     <div id="fcStatus" class="status"></div>
     <svg id="fcSvg" viewBox="0 0 640 260" role="img" aria-label="Projected balance over time"></svg>
-    <p class="legend">Solid line: projected balance. Dashed green line: what-if scenario. A red dot marks the first month the balance goes negative. Growth rates compound monthly.</p>
+    <p class="legend">Solid line: projected balance. Dashed green line: what-if scenario. A red dot marks the first month the balance goes negative. Growth rates compound monthly. Hover over the chart to see the projected balance for each month.</p>
     <div class="totals" id="fcStats"></div>
   </section>
 </main>
@@ -344,7 +345,7 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
   }
   var CATS=['Rent & fees','Credit card','Food','Entertainment','Transport','Subscriptions','Utilities','Health','Other'];
   if(data.cats&&data.cats.length)CATS=data.cats.slice();if(CATS.indexOf('Other')<0)CATS.push('Other');data.cats=CATS.slice();
-  var RULES=[['Credit card',/credit|\bvisa\b|master ?card|amex|\bcard\b|loan|debt/],['Rent & fees',/\brent|mortgage|lease|strata|\bhoa\b|\bfees?\b|tuition|insurance|\btax(es)?\b|property/],['Utilities',/electric|hydro|water|internet|wifi|phone|mobile|utilit|power|heating|\bgas bill/],['Subscriptions',/subscri|netflix|spotify|disney|hulu|youtube|\bprime\b|icloud|membership/],['Health',/doctor|dental|pharm|medic|health|therap|gym|fitness/],['Food',/grocer|food|restaurant|dining|coffee|lunch|dinner|meal|takeout|doordash|uber eats|snack|cafe/],['Entertainment',/movie|cinema|game|concert|drinks|hobby|entertain|\bevents?\b|travel|vacation|\bfun\b/],['Transport',/transport|\bgas\b|fuel|\bbus\b|transit|uber|lyft|taxi|\bcar\b|parking|\btrain\b|ferry/]];
+  var RULES=[['Credit card',/credit|\bvisa\b|master ?card|amex|\bcard\b|loan|debt/],['Rent & fees',/\brent|mortgage|lease|strata|\bhoa\b|\bfees?\b|tuition|insurance|\btax(es)?\b|property/],['Utilities',/electric|hydro|water|internet|wifi|phone|mobile|utilit|power|heating|\bgas bill/],['Subscriptions',/subscri|netflix|spotify|disney|hulu|youtube|\bprime\b|icloud|membership/],['Health',/doctor|dental|pharm|medic|health|therap|gym|fitness/],['Food',/grocer|safeway|costco|walmart|kroger|aldi|trader joe|loblaw|save on|food|restaurant|dining|coffee|lunch|dinner|meal|takeout|doordash|uber eats|snack|cafe/],['Entertainment',/movie|cinema|game|concert|drinks|hobby|entertain|\bevents?\b|travel|vacation|\bfun\b/],['Transport',/transport|\bgas\b|fuel|\bbus\b|transit|uber|lyft|taxi|\bcar\b|parking|\btrain\b|ferry/]];
   function guess(n){n=n.toLowerCase();var i;for(i=0;i<CATS.length;i++)if(CATS[i]!=='Other'&&n.indexOf(CATS[i].toLowerCase())>=0)return CATS[i];for(i=0;i<RULES.length;i++)if(RULES[i][1].test(n)&&CATS.indexOf(RULES[i][0])>=0)return RULES[i][0];return 'Other';}
   function catOf(it){return it.cat&&CATS.indexOf(it.cat)>=0?it.cat:guess(it.name);}
   function prevMonth(){var i=data.months.indexOf(state);return i>0?data.months[i-1]:null;}
@@ -410,7 +411,74 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
   document.addEventListener('change',function(e){var t=e.target;if(t.classList&&t.classList.contains('cat-sel')&&t.value==='__manage'){e.stopPropagation();if(t.hasAttribute('data-cat')){var id=+t.getAttribute('data-cat'),it=state.expenses.filter(function(x){return x.id===id;})[0];t.value=it?catOf(it):'Other';}else t.value='';openMgr();}},true);
   wire('incForm','income');wire('expForm','expenses');
 
-  var fc=data.fc||(data.fc={bal:0,gi:2,ge:3,n:12,cut:10}),FK=['bal','gi','ge','n','cut'];
+  var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};
+  document.getElementById('compare').insertAdjacentHTML('beforebegin','<section class="panel" id="importer"><h2>Import a bank statement (CSV)</h2><p class="sub" style="margin:0 0 14px">Upload a CSV export from your bank or card. The app cleans it, groups it by month and merchant, suggests categories, and lets you review before importing. Nothing leaves your browser.</p><div class="tabs"><label class="btn inc" style="cursor:pointer">Choose CSV file<input id="impFile" type="file" accept=".csv,text/csv" hidden></label><button class="tab-x" type="button" id="impDemo">Try a sample statement</button></div><div id="impBody"></div></section>');
+  function parseCSV(t){t=t.replace(/^\uFEFF/,'');var l1=t.split(/\r?\n/)[0]||'',d=[',',';','\t'].sort(function(a,b){return l1.split(b).length-l1.split(a).length;})[0],rows=[],r=[],f='',q=false,i,c;
+    for(i=0;i<t.length;i++){c=t.charAt(i);
+      if(q){if(c==='"'){if(t.charAt(i+1)==='"'){f+='"';i++;}else q=false;}else f+=c;}
+      else if(c==='"')q=true;
+      else if(c===d){r.push(f);f='';}
+      else if(c==='\n'||c==='\r'){if(c==='\r'&&t.charAt(i+1)==='\n')i++;r.push(f);rows.push(r);r=[];f='';}
+      else f+=c;}
+    if(f!==''||r.length){r.push(f);rows.push(r);}
+    return rows;}
+  function okD(y,m,d){return m>=1&&m<=12&&d>=1&&d<=31?{y:y,m:m,d:d}:null;}
+  function parseDate(s){s=String(s||'').trim();var m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return okD(+m[1],+m[2],+m[3]);m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);if(!m)return null;var y=+m[3];if(y<100)y+=2000;return imp.dmy?okD(y,+m[2],+m[1]):okD(y,+m[1],+m[2]);}
+  function parseAmt(s){if(s==null)return null;s=String(s).trim();if(!s)return null;var neg=/^\(.*\)$/.test(s)||s.indexOf('-')>=0||/\bDR\b/i.test(s),n=parseFloat(s.replace(/[^0-9.]/g,''));return isNaN(n)?null:(neg?-n:n);}
+  function norm(s){s=String(s).replace(/\.(com|ca|net|org)\b.*$/i,'').replace(/[#*].*$|\s\d{3,}.*$/,'').replace(/\b(pos|purchase|debit|recurring|preauth|pre-auth|txn|ref|online|ach|withdrawal)\b/ig,' ').replace(/[^A-Za-z&' ]+/g,' ').replace(/\s+/g,' ').trim();
+    return s.split(' ').filter(function(x){return x.length>1;}).slice(0,2).map(function(x){return x.charAt(0).toUpperCase()+x.slice(1).toLowerCase();}).join(' ')||'Unknown';}
+  function sampleCSV(){var L=['Date,Description,Amount'],n=new Date();
+    for(var k=3;k>=1;k--){var y=n.getFullYear(),mo=n.getMonth()+1-k;while(mo<1){mo+=12;y--;}
+      (function(g){function P(d,s,a){L.push(y+'-'+('0'+mo).slice(-2)+'-'+('0'+d).slice(-2)+','+s+','+a.toFixed(2));}
+        P(1,'PAYROLL DEPOSIT ACME CORP',3200);P(2,'ETRANSFER RENT PAYMENT',-1450);P(4,'POS PURCHASE SAFEWAY #1234 VANCOUVER BC',-(78+g*8));P(14,'POS PURCHASE SAFEWAY #1234 VANCOUVER BC',-(64+g*6));P(21,'SAFEWAY #1234 VANCOUVER BC',-(55+g*5));
+        P(6,'STARBUCKS COFFEE #9876',-(18+g*3));P(9,'DOORDASH*TACO SHOP',-(26+g*7));P(16,'DOORDASH*PIZZA PLACE',-(31+g*7));P(5,'NETFLIX.COM 866-579-7172',-16.99);P(5,'SPOTIFY P3A12B',-11.99);P(7,'GOODLIFE FITNESS',-49);P(10,'ROGERS MOBILE 12345',-65);P(12,'BC HYDRO',-(52+g*4));P(8,'COMPASS TRANSIT RELOAD',-40);P(18,'SHELL GAS STATION #55',-(46+g*4));P(25,'VISA PAYMENT THANK YOU',-300);P(19,'CINEPLEX MOVIE TICKETS',-(14+g*2));P(22,'SHOPPERS PHARMACY #22',-(16+g*2));P(23,'AMAZON.CA MKTPLACE',-(28+g*12));
+        if(g===1){P(4,'POS PURCHASE SAFEWAY #1234 VANCOUVER BC',-(78+g*8));L.push('not a date,Mystery charge,-9.99');}
+      })(4-k);}
+    return L.join('\n');}
+  function impLoad(t){var rows=parseCSV(t).filter(function(r){return r.some(function(x){return String(x).trim();});}),b=document.getElementById('impBody');
+    if(rows.length<2){b.innerHTML='<p class="sub">That file looks empty. Choose a CSV with a header row and at least one transaction.</p>';return;}
+    imp.hdr=rows[0].map(function(x){return String(x).trim();});imp.rows=rows.slice(1);
+    function f(re,ex){for(var i=0;i<imp.hdr.length;i++)if(i!==ex&&re.test(imp.hdr[i]))return i;return -1;}
+    var d=f(/date|posted|time/i,-1),t2=f(/desc|memo|payee|merchant|detail|narrat|name|transaction/i,d),a=f(/amount|amt|value|debit|withdraw|paid out/i,-1),c=f(/credit|deposit|paid in/i,a),neg=0,pos=0;
+    imp.map={d:d<0?0:d,t:t2<0?1:t2,a:a<0?2:a,c:c,neg:true,dup:true};
+    imp.rows.forEach(function(r){var v=parseAmt(r[imp.map.a]);if(v<0)neg++;else if(v>0)pos++;});
+    imp.map.neg=neg>pos;impProcess();}
+  function impProcess(){var m=imp.map,s={read:imp.rows.length,bad:0,dup:0},seen={},mer={},known={};imp.tx=[];
+    imp.dmy=imp.rows.some(function(r){var x=String(r[m.d]||'').match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]\d{2,4}/);return x&&+x[1]>12;});
+    imp.rows.forEach(function(r){var d=parseDate(r[m.d]),a=parseAmt(r[m.a]),c=m.c>=0?parseAmt(r[m.c]):null,raw=String(r[m.t]||'').trim();
+      if(!d||!raw||(a===null&&c===null)){s.bad++;return;}
+      var sp=m.c>=0?Math.abs(a||0)-Math.abs(c||0):(m.neg?-a:a),key=d.y+'-'+d.m+'-'+d.d+'|'+raw.toLowerCase()+'|'+sp;
+      if(m.dup&&seen[key]){s.dup++;return;}seen[key]=1;
+      var nm=norm(raw),o=mer[nm]||(mer[nm]={n:0,net:0,raw:raw});o.n++;o.net+=sp;imp.tx.push({ym:d.y+'-'+('0'+d.m).slice(-2),nm:nm,sp:sp});});
+    data.months.forEach(function(x){x.expenses.forEach(function(e){if(e.cat)known[e.name.toLowerCase()]=e.cat;});});
+    imp.auto={};imp.cat={};Object.keys(mer).forEach(function(k){var o=mer[k];if(o.net<0)return;var c=known[k.toLowerCase()];if(!c||CATS.indexOf(c)<0)c=guess(o.raw);imp.auto[k]=c;imp.cat[k]=c;});
+    imp.mer=mer;s.merchants=Object.keys(mer).length;imp.s=s;impRender();}
+  function impStats(){var s=imp.s,tot=0,ok=0,oth=0,spend=0,chg=0,mo={};
+    Object.keys(imp.auto).forEach(function(k){var o=imp.mer[k];tot+=o.n;if(imp.cat[k]===imp.auto[k])ok+=o.n;else chg++;spend+=o.net;if(imp.cat[k]==='Other')oth+=o.net;});
+    imp.tx.forEach(function(t){mo[t.ym]=1;});
+    return [['Rows read',s.read],['Transactions kept',imp.tx.length],['Rows skipped (bad date or amount)',s.bad],['Duplicates removed',s.dup],['Merchants found',s.merchants],['Months covered',Object.keys(mo).length],['Auto-category accuracy',tot?Math.round(ok/tot*100)+'% ('+chg+' changed)':'n/a'],['Spending left in Other',spend>0?Math.round(oth/spend*100)+'%':'n/a']].map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');}
+  function impRender(){var b=document.getElementById('impBody'),H=imp.hdr,m=imp.map;
+    function opt(sel,none){return (none?'<option value="-1"'+(sel<0?' selected':'')+'>(none)</option>':'')+H.map(function(h,i){return '<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(h||'Column '+(i+1))+'</option>';}).join('');}
+    function yn(k,a,b2){return '<option value="1"'+(m[k]?' selected':'')+'>'+a+'</option><option value="0"'+(m[k]?'':' selected')+'>'+b2+'</option>';}
+    var h='<div class="fc-in"><label>Date column<select class="imp-sel" data-im="d">'+opt(m.d)+'</select></label><label>Description column<select class="imp-sel" data-im="t">'+opt(m.t)+'</select></label><label>Amount (or debit) column<select class="imp-sel" data-im="a">'+opt(m.a)+'</select></label><label>Credit column (optional)<select class="imp-sel" data-im="c">'+opt(m.c,1)+'</select></label><label>Spending appears as<select class="imp-sel" data-im="neg">'+yn('neg','Negative numbers','Positive numbers')+'</select></label><label>Duplicate rows<select class="imp-sel" data-im="dup">'+yn('dup','Remove exact duplicates','Keep all rows')+'</select></label></div>';
+    var rows=Object.keys(imp.mer).sort(function(a,b2){return Math.abs(imp.mer[b2].net)-Math.abs(imp.mer[a].net);}).map(function(k){var o=imp.mer[k];return '<tr><td>'+esc(k)+'</td><td>'+o.n+'</td><td>'+money(Math.round(Math.abs(o.net)*100)/100)+'</td><td>'+(o.net<0?'Income':'<select class="imp-sel" data-m="'+esc(k)+'" aria-label="Category for '+esc(k)+'">'+CATS.map(function(c){return '<option'+(c===imp.cat[k]?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select>')+'</td></tr>';}).join('');
+    b.innerHTML=h+'<div class="totals" id="impStats">'+impStats()+'</div><p class="sub" style="margin:14px 0 6px">Review the suggested categories below. Accuracy shows how often the automatic guess matched your final choice, so it updates as you correct merchants.</p><div class="scroll" style="max-height:320px;overflow-y:auto"><table class="cmp"><tr><th>Merchant</th><th>Txns</th><th>Total</th><th>Category</th></tr>'+rows+'</table></div><div class="tabs" style="padding-top:14px"><button class="btn inc" type="button" id="impGo">Import into my budget</button></div><div id="impMsg" class="status"></div>';}
+  function impGo(){var by={},nI=0,nU=0;
+    imp.tx.forEach(function(t){var inc=imp.mer[t.nm].net<0,b=by[t.ym]||(by[t.ym]={}),k=(inc?'i|':'e|')+t.nm;b[k]=(b[k]||0)+t.sp;});
+    var yms=Object.keys(by).sort();if(!yms.length)return;
+    yms.forEach(function(ym){var mo=data.months.filter(function(x){return x.ym===ym;})[0];if(!mo){mo={id:uid(),ym:ym,name:ymLabel(ym),income:[],expenses:[]};data.months.push(mo);}
+      Object.keys(by[ym]).forEach(function(k){var inc=k.charAt(0)==='i',nm=k.slice(2),v=Math.round((inc?-by[ym][k]:by[ym][k])*100)/100;if(v<=0)return;
+        var list=inc?mo.income:mo.expenses,ex=list.filter(function(x){return x.name.toLowerCase()===nm.toLowerCase();})[0];
+        if(ex){ex.amt=v;if(!inc)ex.cat=imp.cat[nm];nU++;}else{var it={id:uid(),name:nm,amt:v};if(!inc)it.cat=imp.cat[nm];list.push(it);nI++;}});});
+    data.months.sort(function(a,b){return (a.ym||'')<(b.ym||'')?-1:1;});
+    switchTo(data.months.filter(function(x){return x.ym===yms[yms.length-1];})[0].id);
+    var el=document.getElementById('impMsg');el.className='status ok';el.textContent='Imported '+imp.tx.length+' transactions into '+yms.length+' month(s): '+nI+' items added, '+nU+' existing items updated.';}
+  document.getElementById('impFile').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){impLoad(String(r.result));};r.readAsText(f);e.target.value='';});
+  document.getElementById('impDemo').addEventListener('click',function(){impLoad(sampleCSV());});
+  document.getElementById('impBody').addEventListener('change',function(e){var t=e.target;if(t.hasAttribute('data-im')){var k=t.getAttribute('data-im');imp.map[k]=(k==='neg'||k==='dup')?t.value==='1':+t.value;impProcess();}else if(t.hasAttribute('data-m')){imp.cat[t.getAttribute('data-m')]=t.value;document.getElementById('impStats').innerHTML=impStats();}});
+  document.getElementById('impBody').addEventListener('click',function(e){if(e.target.id==='impGo')impGo();});
+
+  var fc=data.fc||(data.fc={bal:0,gi:2,ge:3,cut:10}),FK=['bal','gi','ge','cut'];
   FK.forEach(function(k){document.getElementById('fc-'+k).value=fc[k];});
   function m2(n){return (n<0?'-':'')+money(Math.abs(n));}
   function series(inc,exp,gi,ge,n,b){var o=[];for(var k=1;k<=n;k++){b+=inc*Math.pow(1+gi/100,k/12)-exp*Math.pow(1+ge/100,k/12);o.push(b);}return o;}
@@ -418,7 +486,7 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
   function forecast(){
     var out=document.getElementById('fcSvg');if(!out)return;
     FK.forEach(function(k){var v=parseFloat(document.getElementById('fc-'+k).value);fc[k]=isNaN(v)?0:v;});
-    var n=Math.max(1,Math.min(36,Math.round(fc.n)||12)),cut=Math.max(0,Math.min(100,fc.cut));
+    var n=12,cut=Math.max(0,Math.min(100,fc.cut));
     save();
     var inc=sum(state.income),exp=sum(state.expenses);
     var base=series(inc,exp,fc.gi,fc.ge,n,fc.bal),alt=series(inc,exp*(1-cut/100),fc.gi,fc.ge,n,fc.bal);
@@ -429,13 +497,16 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
     function Y(v){return T+(H-T-B)*(1-(v-mn)/(mx-mn));}
     function line(a,col,dash){return '<polyline fill="none" style="stroke:'+col+'" stroke-width="2.5" '+(dash?'stroke-dasharray="6 4" ':'')+'points="'+a.map(function(v,i){return X(i)+','+Y(v);}).join(' ')+'"/>';}
     function txt(x,y,t,an){return '<text x="'+x+'" y="'+y+'" font-size="11" text-anchor="'+(an||'middle')+'" style="fill:var(--muted)">'+t+'</text>';}
-    var s='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--line)" stroke-width="1.5"/>';
+    var s='<rect width="640" height="260" fill="transparent"/><line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--line)" stroke-width="1.5"/>';
     s+=txt(L-6,Y(mx)+4,m2(Math.round(mx)),'end')+txt(L-6,Y(mn)+4,m2(Math.round(mn)),'end');
     if(mn<0&&mx>0)s+=txt(L-6,Y(0)+4,'$0','end');
     [0,Math.floor((n-1)/2),n-1].filter(function(v,j,a){return a.indexOf(v)===j;}).forEach(function(i){s+=txt(X(i),H-10,shortLbl(yms[i]));});
     s+=line(base,'var(--ink)')+line(alt,'var(--ok)',true);
+    s+=base.map(function(v,i){return '<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3" style="fill:var(--ink)"/>';}).join('')+alt.map(function(v,i){return '<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="2.5" style="fill:var(--ok)"/>';}).join('');
     var neg=-1;for(var j=0;j<base.length;j++){if(base[j]<0){neg=j;break;}}
     if(neg>=0)s+='<circle cx="'+X(neg)+'" cy="'+Y(base[neg])+'" r="5" style="fill:var(--warn)"/>';
+    fcView={n:n,L:L,R:R,W:W,T:T,H:H,B:B,base:base,alt:alt,yms:yms,cut:cut,X:X,Y:Y};
+    s+='<g id="fcHover" style="display:none;pointer-events:none"><line id="fhL" y1="'+T+'" y2="'+(H-B)+'" style="stroke:var(--muted)" stroke-dasharray="3 3"/><circle id="fhB" r="5.5" style="fill:var(--ink)"/><circle id="fhA" r="5.5" style="fill:var(--ok)"/><g id="fhT"><rect width="176" height="64" rx="8" style="fill:var(--panel);stroke:var(--line)"/><text id="fh1" x="10" y="19" font-size="12" font-weight="700" style="fill:var(--ink)"></text><text id="fh2" x="10" y="37" font-size="12" style="fill:var(--ink)"></text><text id="fh3" x="10" y="54" font-size="12" style="fill:var(--ok)"></text></g></g>';
     out.innerHTML=s;
     var net=inc-exp,end=base[n-1],endAlt=alt[n-1],st=document.getElementById('fcStatus');
     if(neg>=0){st.className='status over';st.textContent='At this pace your balance first goes negative in '+ymLabel(yms[neg])+'.';}
@@ -450,6 +521,22 @@ li{flex-wrap:nowrap;gap:6px}li .name-in{flex:1 1 40px;min-width:0}.amt-in{width:
       ['Largest expense',big?esc(big.name)+(inc?' ('+Math.round(big.amt/inc*100)+'% of income)':''):'n/a']
     ].map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('');
   }
+  var fcView=null;
+  function fcAt(id,k,v){document.getElementById(id).setAttribute(k,v);}
+  function fcShow(e){var v=fcView,g=document.getElementById('fcHover');if(!v||!g)return;
+    var r=document.getElementById('fcSvg').getBoundingClientRect(),x=(e.clientX-r.left)*(v.W/r.width),i=Math.round((x-v.L)/(v.W-v.L-v.R)*(v.n-1));
+    if(i<0)i=0;if(i>v.n-1)i=v.n-1;
+    var px=v.X(i),tx=px+14;if(tx+176>v.W-4)tx=px-14-176;
+    g.style.display='';
+    fcAt('fhL','x1',px);fcAt('fhL','x2',px);
+    fcAt('fhB','cx',px);fcAt('fhB','cy',v.Y(v.base[i]));fcAt('fhA','cx',px);fcAt('fhA','cy',v.Y(v.alt[i]));
+    fcAt('fhT','transform','translate('+tx+','+(v.T+2)+')');
+    document.getElementById('fh1').textContent=ymLabel(v.yms[i]);
+    document.getElementById('fh2').textContent='Projected: '+m2(Math.round(v.base[i]));
+    document.getElementById('fh3').textContent='With '+v.cut+'% cut: '+m2(Math.round(v.alt[i]));}
+  var fcS=document.getElementById('fcSvg');
+  fcS.addEventListener('pointermove',fcShow);fcS.addEventListener('pointerdown',fcShow);
+  fcS.addEventListener('pointerleave',function(){var g=document.getElementById('fcHover');if(g)g.style.display='none';});
   document.addEventListener('input',function(e){if(e.target.id&&e.target.id.indexOf('fc-')===0)forecast();});
   render();
 })();
