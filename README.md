@@ -116,7 +116,7 @@ The sample data is designed to work with the rules, so do not quote it as a meas
 - No currency conversion or handling of multiple accounts.
 
 ## Tests
-20 test cases are covered in `csv-import.test.js` (in the `tests/` folder) covers the parser, `parseAmt`, `parseDate`, `norm` and the end-to-end pipeline, including alternate sign conventions, debit/credit columns, day-first dates, learned categories and an empty file. Each test case ensures that the logic behind each step in the pipeline is accurate to ensure proper parsing and importing of CSV files.
+20 test cases are covered in `csv-import.test.js` (in the `tests/` folder) covers the `parser`, `parseAmt`, `parseDate`, `norm` and the end-to-end pipeline, including alternate sign conventions, debit/credit columns, day-first dates, learned categories and an empty file. Each test case ensures that the logic behind each step in the pipeline is accurate to ensure proper parsing and importing of CSV files.
 
 ```
 node --test                                    # Node 18+, run from the project root
