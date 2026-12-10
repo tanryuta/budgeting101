@@ -104,7 +104,7 @@ The sample data is designed to work with the rules, so do not quote it as a meas
 ## Design decisions
 - **Client-side only:** statements are sensitive, so nothing leaves the browser.
 - **Rules instead of a trained model:** the behavior is transparent and works offline, and the review step produces labeled data that could be used to train and evaluate a classifier later.
-- **Human in the loop:** automatic categories are suggestions. The user reviews them before anything is imported.
+- **User-focused UI:** automatic categories are suggestions. The user can review and manually change them before anything is imported.
 
 ## Known limitations
 - Decimal commas (for example `12,50`) are not supported; amounts must use a decimal point.
@@ -116,7 +116,7 @@ The sample data is designed to work with the rules, so do not quote it as a meas
 - No currency conversion or handling of multiple accounts.
 
 ## Tests
-`csv-import.test.js` (place it in a `tests/` folder next to `index.html`) covers the parser, `parseAmt`, `parseDate`, `norm` and the end-to-end pipeline, including alternate sign conventions, debit/credit columns, day-first dates, learned categories and an empty file. The tests pull the real source out of `index.html` and run it in a sandbox, so there is no second copy of the code to keep in sync.
+20 test cases are covered in `csv-import.test.js` (in the `tests/` folder) covers the parser, `parseAmt`, `parseDate`, `norm` and the end-to-end pipeline, including alternate sign conventions, debit/credit columns, day-first dates, learned categories and an empty file. Each test case ensures that the logic behind each step in the pipeline is accurate to ensure proper parsing and importing of CSV files.
 
 ```
 node --test                                    # Node 18+, run from the project root
