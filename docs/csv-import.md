@@ -1,0 +1,180 @@
+# CSV import and cleaning
+
+Budgeting 101 can import a bank or credit card statement exported as CSV. Real exports are messy: different column layouts, date formats and sign conventions, noisy merchant names, and duplicate rows. This page describes how the app turns a raw file into clean, categorized, monthly budget data.
+
+Everything runs in the browser. The file is read locally and nothing is uploaded.
+
+## Pipeline overview
+
+```mermaid
+flowchart LR
+  A[CSV file] --> B[Parse]
+  B --> C[Detect columns and sign]
+  C --> D[Validate rows]
+  D --> E[Remove duplicates]
+  E --> F[Normalize merchants]
+  F --> G[Categorize]
+  G --> H[User review]
+  H --> I[Aggregate by month and merchant]
+  I --> J[Import into budget]
+```
+
+The code lives in `js/app.js`: section 6 holds the categories and keyword rules, section 9 the import. The main functions are `parseCSV`, `delim`, `parseDate`, `detectDec`, `parseAmt`, `stripBank`, `clean`, `norm`, `guessWhy`, `impLoad`, `impProcess`, `impLog`, `impStats`, `impEval`, `impGo` and `sampleCSV`.
+
+Version 2 (see [Measured accuracy](#measured-accuracy-version-2) below) added support for messier exports, a written log of every cleaning step, and an accuracy check on a labelled test set.
+
+## Stages
+
+### 1. Parse
+A small hand-written parser (no dependencies) that handles quoted fields, escaped quotes (`""`), line breaks inside quotes, CRLF line endings and a byte-order mark. The delimiter (comma, semicolon, tab or pipe) is the one that splits the most lines into the same number of fields, weighted by that number (v2; v1 looked only at the first line, which fails when a bank puts account details above the header). Blank rows are dropped.
+
+### 2. Detect columns and sign convention
+- Columns are matched from the header names: date (`date`, `posted`, `time`), description (`desc`, `memo`, `payee`, `merchant`, `detail`, ...), amount or debit, and an optional credit column. If a column is not found the app falls back to the first three columns, and every choice can be changed with the dropdowns. Changing one re-runs the pipeline.
+- Banks disagree on signs, so the app counts negative and positive values in the amount column. If negatives outnumber positives, spending is treated as negative; otherwise positive. This can be overridden.
+- With separate debit and credit columns, the spend for a row is `|debit| - |credit|`.
+
+### 3. Validate and type each row
+- **Dates:** `YYYY-MM-DD` (also with `/` or `.`), `YYYYMMDD`, month names ("Sep 05, 2026", "5 Sep 2026"), `MM/DD/YYYY` and `DD/MM/YYYY`, two-digit years, and an optional time suffix. Day-first versus month-first is decided from the whole column (see [Cleaning decisions](#cleaning-decisions), item 6).
+- **Amounts:** currency signs and thousands separators are stripped. A value is negative if it has a minus sign, is wrapped in parentheses, or is marked `DR`. Whether the decimal separator is a point or a comma is decided by a vote over the column (see [Cleaning decisions](#cleaning-decisions), item 5).
+- **Rejected rows:** a row is skipped and counted if the date cannot be read, the description is empty, or no amount can be read.
+
+### 4. Remove duplicates
+Rows are keyed by `date | description (case-insensitive) | signed amount`; later copies are dropped and counted. This can be switched off, because two identical purchases on the same day are sometimes real.
+
+### 5. Normalize merchants
+Descriptions such as `POS PURCHASE SAFEWAY #1234 VANCOUVER BC` become `Safeway`, so repeat purchases group together. Steps: remove bank wording and payment-processor prefixes (see [Cleaning decisions](#cleaning-decisions), items 11 and 12), drop a domain suffix and anything after it, cut the text at `#` or `*` or at the first number of 3+ digits, remove noise words (`pos`, `purchase`, `debit`, ...), remove non-letters, drop one-letter words, keep the first two words and apply Title Case.
+
+| Raw description | Normalized |
+| --- | --- |
+| `POS PURCHASE SAFEWAY #1234 VANCOUVER BC` | Safeway |
+| `NETFLIX.COM 866-579-7172` | Netflix |
+| `SPOTIFY P3A12B` | Spotify |
+| `DOORDASH*TACO SHOP` | Doordash |
+| `ROGERS MOBILE 12345` | Rogers Mobile |
+
+### 6. Categorize
+Each merchant gets one category, chosen in this order:
+
+1. **Learned:** the category already used on an expense with the same name in any month of the budget.
+2. **Custom categories:** a custom category name that appears in the description.
+3. **Keyword rules:** built-in rules, checked in order: Credit card, Rent & fees, Utilities, Subscriptions, Health, Food, Entertainment, Transport. Only categories that are currently enabled can be assigned.
+4. **Other**, if nothing matches.
+
+A merchant whose total across the file is money coming in (payroll, refunds that exceed purchases) is treated as income and not categorized.
+
+### 7. Review and quality metrics
+The review table lists every merchant with its transaction count, total and a category dropdown. The stats strip reports:
+
+- rows read, transactions kept, rows skipped, duplicates removed, merchants found, months covered
+- **Suggestions you kept** (called Auto-category accuracy in v1): the share of transactions whose final category equals the automatic suggestion, so it falls as you correct merchants. It is weighted by transaction count, not by dollars. It was renamed because it measures agreement with your review, not accuracy; the measured accuracy is in the accuracy check.
+- **Spending left in Other:** the share of spending that no rule could place.
+
+It starts at 100% before any review.
+
+### 8. Aggregate and import
+Transactions are grouped by month (from the transaction date) and merchant, summed, and rounded to the cent. Refunds net against purchases within the month, and totals of zero or less are skipped. The app finds the matching month tab or creates it, then sets each item by name (same name: updated, new name: added). Re-importing the same file therefore updates the budget instead of duplicating it.
+
+## Sample results
+
+"Try a sample statement" loads a synthetic three-month statement with messy descriptions, one exact duplicate and one unreadable row.
+
+| Step | Result |
+| --- | --- |
+| Rows read | 59 |
+| Skipped (bad date) | 1 |
+| Duplicates removed | 1 |
+| Transactions kept | 57 |
+| Merchants found | 16 |
+| Months covered | 3 |
+| Spending left in Other | 2% (the one merchant with no keyword match) |
+
+## Measured accuracy (version 2)
+
+v1 handled clean exports well, but its accuracy had never been measured. v2 adds a labelled test set, measures the whole pipeline on it, and fixes what the measurement showed.
+
+### Labelled test set
+`testdata/` holds five synthetic statements, 599 transactions over three months, with no real personal data. Each one copies the shape of a common kind of bank export:
+
+| File | Shape |
+| --- | --- |
+| `A_northshore_chequing.csv` | Account details above the header, MM/DD/YYYY, signed amounts with `$` and thousands separators, a running balance, four rows repeated by an overlapping export, a "Pending" line |
+| `B_maple_credit_card.csv` | Credit card: transaction and posted dates, separate Debit and Credit columns, the card payment shown as a credit, a refund |
+| `C_rheinland_giro.csv` | German current account: semicolons, DD.MM.YYYY, decimal commas (`-1.234,56 €`), German headers, separate payee and purpose columns, a balance line at the end |
+| `D_thames_current.csv` | UK current account: DD/MM/YYYY, Paid out and Paid in columns, `£`, card dates added to descriptions ("ON 06 Sep") |
+| `E_pacific_savings.tsv` | Tab-separated, "Sep 05, 2026" dates, unsigned amounts with a DEBIT/CREDIT column, long card-processor descriptions, a page break with a repeated header, a total line, three exact duplicates |
+
+`labels.csv` gives the correct category for every description, and `truth.json` gives the expected transaction count, duplicates and net spending per month for each file. The files come from `generator/generate.js` (seeded, so the same files come out every time) and `generator/catalogue.js`, which lists 119 merchants with the category each belongs to.
+
+**Labelling conventions** (the app's nine default categories): Food covers groceries, restaurants, coffee and delivery. Transport covers fuel, transit, rideshare, parking and car servicing. Utilities covers power, gas bills, water, internet and phone. Subscriptions covers streaming, software and paid memberships. Health covers pharmacies and drugstores, dentists, physio, optical and gyms. Entertainment covers movies, games, concerts, bars and travel. Credit card covers card and loan payments. Rent & fees covers rent, mortgage, bank fees, insurance, tuition and tax. Other covers general shopping, cash, transfers to people, donations and pets. Some are judgment calls (Walmart is Other, Costco is Food, a bar is Entertainment).
+
+**Dev and holdout.** Merchants are split by a fixed hash: 60% dev, 40% holdout. Rules were tuned only by looking at mistakes on dev merchants; holdout mistakes were looked at once, after tuning, and left alone. The labels were written before any rule was changed. Two labels were corrected before the first measurement because they broke the conventions above (the drugstore dm was in Other, and one "bar" was a restaurant).
+
+### How it is measured
+`impEval` (in the app) and `eval/eval.js` (offline, works on any version of the app) run the full pipeline on each file with no review and no learned categories, then compare every spending transaction's suggested category with its label. A transaction the importer dropped counts as wrong ("Not imported"), so this is end-to-end accuracy. Income rows are scored on whether they were recognised as income, card payments on whether they were left out, and spending on whether each month's total matches `truth.json` to the cent.
+
+### Results (572 labelled spending transactions)
+
+| Version | Overall | Holdout merchants | Rows imported of 599 | Months matched to the cent |
+| --- | --- | --- | --- | --- |
+| v1 (cleaning and rules as published) | 11.7% | 12.9% | 409 | 5 of 15 |
+| v2 cleaning, v1 rules | 40.0% | 39.1% | 596 (+3 transfers left out) | 15 of 15 |
+| **v2** | **99.0%** | **97.0%** | 596 (+3 transfers left out) | 15 of 15 |
+
+v1 read only two of the five files correctly: the account details above the header in A shifted every column, C's decimal commas turned -3,34 into 334, and E's dates were unreadable. With v2's cleaning, v1's rules still left 331 of their 343 mistakes in Other, because they named few merchants. The step from 40% to 99% is the rule changes below.
+
+Per category in v2:
+
+| Category | Transactions | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- |
+| Food | 198 | 100% | 100% | 100% |
+| Subscriptions | 114 | 100% | 100% | 100% |
+| Transport | 96 | 100% | 96.9% | 98.4% |
+| Other | 43 | 97.7% | 100% | 98.9% |
+| Entertainment | 37 | 100% | 100% | 100% |
+| Rent & fees | 24 | 92.3% | 100% | 96.0% |
+| Health | 24 | 100% | 91.7% | 95.7% |
+| Utilities | 21 | 87.0% | 95.2% | 90.9% |
+| Credit card | 15 | 100% | 100% | 100% |
+
+All six remaining mistakes are holdout merchants, and they show the two weak spots of keyword rules: a generic word matching first ("PARKMOBILE" hits "mobile", so Utilities instead of Transport, 3 transactions; "PF CLUB FEES" hits "fees", so Rent & fees instead of Health, 2), and an abbreviation no rule knows ("SWM VERSORGUNGS GMBH", a German utility, left in Other, 1).
+
+**Read these numbers with care.** The same person wrote the merchant list, the labels and the rules, and the merchants are mostly well-known chains, so the rules know many of them by name. The holdout split stops direct tuning on those merchants but not general knowledge of them. Expect lower accuracy on a real statement, especially one full of small local businesses. The honest next step is to label 100 to 300 of your own transactions (see below) and report that number beside this one.
+
+### Cleaning decisions
+Each step is written out in the app under "Cleaning steps applied", with counts and examples for the file you loaded.
+
+1. **Find the header instead of assuming line 1.** Many banks put the account name, number and statement period above the header. The first of the first 30 non-blank rows whose cells match at least two kinds of column name (date, description, amount, credit, balance) is the header; rows above it are skipped and shown. Header words include German, French and Spanish terms (Buchungstag, Empfänger, Betrag, montant, importe).
+2. **Choose the delimiter from the data.** The delimiter that splits the most lines into the same number of fields, weighted by that number. This beats looking at line 1, which in C would be a two-cell preamble.
+3. **Ignore the balance column.** A running balance looks like an amount, so columns named balance, saldo or solde are never picked as the amount.
+4. **Use a DEBIT/CREDIT type column only when it is clearly one.** At least 80% of dated rows must say debit, credit, DR or CR, and only when there is no separate credit column. UK type codes like DEB and DD do not qualify.
+5. **Decimal comma by vote.** Each value votes: one with both separators settles it (the last one is the decimal), otherwise a comma or point followed by one or two digits votes for that separator. Three digits after a separator ("1,234") are ambiguous and do not vote. Can be overridden.
+6. **Dates.** Adds month names ("Sep 05, 2026", "5 Sep 2026", "05-SEP-26"), compact YYYYMMDD and the dotted European style. Day-first versus month-first is still settled by the data: the first date that can only be read one way decides. If none can, dotted dates are taken as day-first and slashed dates as month-first, and the log says it was an assumption. Can be overridden.
+7. **Explain every skipped row.** Repeated headers (from page breaks), page, total, balance and pending lines, unreadable dates, missing descriptions and missing amounts are counted separately.
+8. **Duplicates** are unchanged from v1: the same date, description and amount.
+9. **Card payments received are transfers, not income.** On a card statement the payment from your bank account shows as money in. Money in that reads like "PAYMENT RECEIVED - THANK YOU" or "transfer from savings" is left out and listed in the log.
+10. **Refunds are not income.** If any of a merchant's rows says refund, return or reversal, its money in nets against its purchases even when the refunds are larger. In v1 a big Amazon refund turned Amazon into income.
+11. **Strip bank text before reading the merchant.** Card-entry prefixes ("VISA DEBIT PURCHASE", "CONTACTLESS INTERAC PURCHASE -", "PURCHASE AUTHORIZED ON 09/13", "POS"), authorization and card numbers ("S196402336610 CARD 4417") and card dates ("ON 06 Sep") are removed first.
+12. **Payment processors.** For "SQ *", "TST*", "PAYPAL *" and similar, the merchant is the text after the star. For any other star ("DOORDASH*TACO SHOP") it is the text before, as in v1. Three aliases fix splits found on dev data: Uber Eats versus Uber trips, AMZN as Amazon, WHOLEFDS as Whole Foods.
+
+### Categorization decisions
+1. **Categorize the cleaned description, not the raw one.** Rules now see "mcdonalds 4412" instead of "visa debit purchase mcdonald's f1234", so bank wording cannot trigger a rule. (This is part of the "v2 cleaning, v1 rules" row above.)
+2. **Keep the same order: learned category, category names, keyword rules, Other.** A category you already used for a merchant in your budget still wins.
+3. **Rules mix generic words with well-known merchant names,** in English plus some German and UK terms, and are checked in a fixed order. Transport now comes before Entertainment, so "TFL TRAVEL" is Transport and "travel" still means Entertainment for anything else.
+4. **"Credit card" no longer matches a bare "card".** v1's rule matched any description with the word card, which caught "CARD 4417" suffixes and debit purchases.
+5. **A merchant's category is a vote across its rows.** Each row's cleaned description gets a category and the merchant takes the most common one, so one odd description cannot decide a merchant with twenty rows.
+6. **Show where each suggestion came from** (from your budget, category name, keyword rule, no match) next to the dropdown in the review table, so you know which ones to check.
+
+### Evaluating accuracy on real data
+The synthetic set measures the pipeline on shapes and merchants it was built around. To measure it on your own data:
+
+1. Export 100 to 300 real transactions and remove anything sensitive. Do not commit real statements to a public repo.
+2. Label each description's correct category by hand, in the same format as `testdata/labels.csv`.
+3. Run `node eval/eval.js index.html` after pointing it at your files, or import the file without correcting anything and compare the suggestions with your labels.
+4. Report overall accuracy, per-category precision and recall, and the share left in Other:
+
+| Metric | Value |
+| --- | --- |
+| Transactions labeled | |
+| Overall accuracy | |
+| Share left in Other | |
+| Weakest categories | |
