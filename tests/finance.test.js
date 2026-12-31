@@ -1,24 +1,20 @@
 'use strict';
 /*
  * Tests for the cash-flow, trip and flight price logic in Budgeting 101.
- * Like csv-import.test.js, this pulls the real functions out of index.html
- * (between the finance-logic markers) and runs them in a sandbox.
+ * Like csv-import.test.js, this pulls the real functions out of the app
+ * (js/finance.js, between the finance-logic markers) and runs them in a sandbox.
  *   node --test
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+const { readApp, between, MARKERS } = require('./app-source');
+
 const appFile = process.env.APP_FILE || path.join(__dirname, '..', 'index.html');
-const html = fs.readFileSync(appFile, 'utf8');
-function slice(from, to) {
-  const a = html.indexOf(from), b = html.indexOf(to, a + 1);
-  if (a < 0 || b < 0) throw new Error(`Could not find "${from}" ... "${to}" in ${appFile}`);
-  return html.slice(a, b);
-}
-const load = () => { const ctx = vm.createContext({}); vm.runInContext(slice('/* finance-logic:start', '/* finance-logic:end'), ctx); return ctx; };
+const html = readApp(appFile);
+const load = () => { const ctx = vm.createContext({}); vm.runInContext(between(html, ...MARKERS.finance, appFile), ctx); return ctx; };
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const tag = (id) => JSON.parse(html.match(new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`))[1].replace(/<\\\//g, '</'));
 const cat = (x) => x.cat;

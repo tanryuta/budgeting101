@@ -2,10 +2,10 @@
 /*
  * Tests for the CSV import pipeline in Budgeting 101 (v1 cases plus v2 cleaning and the labelled test set).
  *
- * The app is a single HTML file, so rather than keeping a second copy of the
- * functions, this test pulls the real source out of index.html and runs it in
- * a sandbox (node:vm). If you change the import code, these tests run against
- * the change automatically.
+ * Rather than keeping a second copy of the functions, this test pulls the real
+ * source out of the app (index.html and the js/ files it loads, between the
+ * csv-rules and csv-pipeline markers in js/app.js) and runs it in a sandbox
+ * (node:vm). If you change the import code, these tests run against the change.
  *
  * Run (Node 18+):
  *   node --test
@@ -14,22 +14,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const appFile = process.env.APP_FILE || path.join(__dirname, '..', 'index.html');
-const html = fs.readFileSync(appFile, 'utf8');
+const { readApp, between, MARKERS } = require('./app-source');
 
-function slice(from, to) {
-  const a = html.indexOf(from);
-  const b = a < 0 ? -1 : html.indexOf(to, a + 1);
-  if (a < 0 || b < 0) {
-    throw new Error(`Could not find "${from}" ... "${to}" in ${appFile}. ` +
-      'Make sure this is the version of the app that includes the CSV import.');
-  }
-  return html.slice(a, b);
-}
+const appFile = process.env.APP_FILE || path.join(__dirname, '..', 'index.html');
+const source = readApp(appFile);
+const slice = ([from, to]) => between(source, from, to, appFile);
 
 // Build a fresh sandbox for each call so tests never share state.
 function load() {
@@ -39,8 +31,8 @@ function load() {
     "function esc(s){return String(s);}",
     "function impRender(){}",
     "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};",
-    slice('var CATS=[', 'function prevMonth'),      // categories + keyword rules
-    slice('function parseCSV', 'function impRender') // parsing, cleaning, pipeline
+    slice(MARKERS.rules),   // categories + keyword rules
+    slice(MARKERS.pipeline) // parsing, cleaning, pipeline
   ].join('\n');
   const ctx = vm.createContext({});
   vm.runInContext(code, ctx);
@@ -301,7 +293,7 @@ test('pipeline: card payments received are transfers, refunds are not income', (
 
 test('labelled test set: accuracy does not regress', () => {
   const ctx = load();
-  const ts = JSON.parse(html.match(/<script type="application\/json" id="impTestSet">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</'));
+  const ts = JSON.parse(source.match(/<script type="application\/json" id="impTestSet">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</'));
   const set = { files: ts.files, truth: ts.truth, labels: ts.labels.map((l) => [ts.names[l[0]], l[1], l[2], l[3], l[4], l[5], l[6]]) };
   const R = ctx.impEval(set);
   assert.equal(R.all[1], 572);

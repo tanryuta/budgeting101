@@ -4,14 +4,14 @@
 // rulesFrom lets you swap in another version's categories/rules (ablation).
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const args = process.argv.slice(2), json = args.includes('--json'), files = args.filter((a) => !a.startsWith('--'));
-const app = fs.readFileSync(files[0], 'utf8'), rulesApp = files[1] ? fs.readFileSync(files[1], 'utf8') : app;
+const { readApp, between, MARKERS } = require('../tests/app-source');
+const app = readApp(files[0]), rulesApp = files[1] ? readApp(files[1]) : app;
 const dir = path.join(__dirname, '..', 'testdata');
-function slice(html, from, to) { const a = html.indexOf(from), b = html.indexOf(to, a + 1); if (a < 0 || b < 0) throw new Error('marker ' + from); return html.slice(a, b); }
 function load() {
-  let pipe = slice(app, 'function parseCSV', 'function impRender');
+  let pipe = between(app, ...MARKERS.pipeline, files[0]);
   pipe = pipe.replace("imp.tx.push({ym:d.y+'-'+('0'+d.m).slice(-2),nm:nm,sp:sp})", "imp.tx.push({ym:d.y+'-'+('0'+d.m).slice(-2),nm:nm,sp:sp,raw:raw})"); // v1 lacks raw on tx
   const code = ["var data={months:[{expenses:[]}]};", "var document={getElementById:function(){return {innerHTML:'',textContent:''};}};", "function esc(s){return String(s);}", "function impRender(){}",
-    "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};", slice(rulesApp, 'var CATS=[', 'function prevMonth'), "var guessWhy=typeof guessWhy==='function'?guessWhy:function(n){return [guess(n),'rule'];};", pipe, "var isInc=typeof isInc==='function'?isInc:function(o){return o.net<0;};"].join('\n');
+    "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};", between(rulesApp, ...MARKERS.rules, files[1] || files[0]), "var guessWhy=typeof guessWhy==='function'?guessWhy:function(n){return [guess(n),'rule'];};", pipe, "var isInc=typeof isInc==='function'?isInc:function(o){return o.net<0;};"].join('\n');
   const ctx = vm.createContext({}); vm.runInContext(code, ctx); return ctx;
 }
 function csvRows(t) { const out = []; let r = [], f = '', q = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === ',') { r.push(f); f = ''; } else if (c === '\n') { r.push(f); out.push(r); r = []; f = ''; } else f += c; } if (f || r.length) { r.push(f); out.push(r); } return out; }
