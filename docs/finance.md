@@ -119,9 +119,49 @@ balance(k) = balance(k − 1)
 
 - **Starting balance** is what you type in. Once an opening balance is set on the Cash flow tab, the forecast offers to start from the picked month's closing balance, so the two tabs agree.
 - **Growth rates** are yearly rates applied a twelfth at a time, which compounds to exactly the yearly rate after 12 months.
-- **What-if** reruns the projection with every expense cut by the percentage you set. Trip costs are not cut.
 - **Red dot:** the first month the projected balance goes below zero.
-- **Table:** the same projection month by month, with money in, money out, trips and both balances, under the chart.
-- **Summary figures:** monthly net now, savings rate, balance after 12 months, balance with the what-if cut, planned trips in the next 12 months, and the largest expense as a share of income.
+- **Table:** the same projection month by month, with money in, money out, trips, the likely range and the what-if balance, under the chart.
+- **Summary figures:** monthly net now, savings rate, balance after 12 months, the likely range for that balance, planned trips in the next 12 months, and the largest expense as a share of income.
 
-The forecast is a straight-line projection of one month. It does not know about one-off bills, irregular income, interest or tax, so read it as "if this month repeats", not as a prediction.
+The forecast is a straight-line projection of one month. It does not know about one-off bills, irregular income, interest or tax, so read it as "if this month repeats", not as a prediction. The backtest and likely range below show how much that assumption has cost on your own months.
+
+### Backtest (`netHistory`, `backtest`)
+
+The forecast's core assumption is "next month looks like this month". The backtest replays that assumption on your own history, using only months up to the one you picked, so it never sees the future:
+
+```
+predicted net(t) = income(t − 1) × (1 + income growth)^(1/12) − expenses(t − 1) × (1 + expense growth)^(1/12)
+miss(t)          = actual net(t) − predicted net(t)        positive = the month went better than forecast
+MAE              = average of |miss|                        "typical miss", in dollars
+RMSE             = √(average of miss²)                      weighs big misses more; sizes the range
+```
+
+Net is income minus spending for the month. With *N* months you get *N* − 1 misses. The tab shows the MAE, the largest miss and its month, and every month's forecast, actual and miss in a table.
+
+### Likely range (`forecastBand`)
+
+The shaded band is an **80% range**: where the balance would land 8 times in 10 if future months vary as much as past ones did. Each month ahead adds one more month's miss, so if misses are independent from month to month the spread grows with the square root of the months ahead:
+
+```
+range(k) = balance(k) ± 1.2816 × RMSE × √k
+```
+
+1.2816 is the z-score that leaves 10% of a normal distribution above and 10% below.
+
+The band needs at least 3 misses (4 months up to the one you picked); with fewer, the tab says so and shows no band.
+
+**How the range itself is checked.** Sizing a range from the same misses it is then judged on would flatter it. So each past month is tested against a range built from the *other* months' misses only (leave-one-out), and the tab reports how many fell inside: ideally about 8 in 10.
+
+**Assumptions to keep in mind.** The range assumes misses are independent, centred on zero and roughly normal. A steady trend (spending creeping up every month) breaks the first two, and a single unusual month can widen the band a lot when history is short. With few months the leave-one-out count is a rough check, not a guarantee.
+
+### What-if (`whatIf`)
+
+Three sliders change the picked month by a percentage, from −50% to +50%:
+
+- **Income:** every income item.
+- **Rent & fees:** expenses in the Rent & fees category.
+- **Other spending:** every other expense.
+
+The panel compares now and what-if side by side: monthly net, savings rate (net ÷ income), how many months the emergency fund on the Cash flow tab would last on all spending (fund ÷ monthly spending), the balance after 12 months, and the first month below $0. The dashed green line on the chart is the what-if projection, with the same growth rates and trips. Nothing on the panel changes your budget; **Reset sliders** puts them back to 0%.
+
+Older saved budgets had a single "cut expenses by %" what-if. It carries over as the Other spending slider (a 10% cut becomes −10%).

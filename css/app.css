@@ -920,14 +920,60 @@ form .cat-sel {
 #fcSvg .trip {
   fill: #3b7f9e;
 }
+/* Likely range: a light wash of the line colour, so the line stays readable on top of it. */
+#fcSvg .fc-band {
+  fill: var(--ink);
+  opacity: 0.12;
+}
+.whatif {
+  margin: 22px 0 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.whatif legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.wi-sliders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-width: 520px;
+  margin-bottom: 12px;
+}
+.wi-sliders label {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+.wi-sliders output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.wi-sliders input[type='range'] {
+  width: 100%;
+  accent-color: var(--ok);
+}
+#wiStats {
+  margin-top: 12px;
+}
 
-/* 11. Backup */
+/* 11. Backup and export to SQL */
 .backup {
   margin-top: 22px;
 }
 .backup summary {
   cursor: pointer;
   font-weight: 600;
+}
+.cmd {
+  margin: 6px 0 12px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.85rem;
 }
 .backup textarea {
   display: block;

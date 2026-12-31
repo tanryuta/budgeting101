@@ -287,3 +287,83 @@ test('embedded data: the page ships fare and airport data the check can use', ()
   assert.ok(m && m.b > 0 && m.n > 100);
   assert.equal(fareRef(fares, ap, 'YVR', 'LAX', '2027-03-01', m).kind, 'estimate'); // DOT covers U.S. domestic routes only
 });
+
+// ---- Forecast range, backtest and what-if ----
+const hist = (nets) =>
+  nets.map((net, i) => ({
+    id: i + 1,
+    ym: '2026-0' + (i + 1),
+    name: 'M' + (i + 1),
+    income: [{ amt: 3000 }],
+    expenses: [{ amt: 3000 - net, cat: i % 2 ? 'Food' : 'Rent & fees' }]
+  }));
+
+test('netHistory: months in date order, and nothing after the picked month', () => {
+  const { netHistory } = load();
+  const m = hist([1000, 800, 1200]).reverse();
+  assert.deepEqual(
+    plain(netHistory(m)).map((r) => [r.ym, r.net]),
+    [
+      ['2026-01', 1000],
+      ['2026-02', 800],
+      ['2026-03', 1200]
+    ]
+  );
+  assert.equal(netHistory(m, '2026-02').length, 2); // no look-ahead past the picked month
+});
+
+test('backtest: each month is predicted from the month before, with MAE and RMSE of the misses', () => {
+  const { netHistory, backtest } = load();
+  const bt = plain(backtest(netHistory(hist([1000, 800, 1200, 1100])), 0, 0));
+  assert.deepEqual(
+    bt.rows.map((r) => [r.predicted, r.actual, r.error]),
+    [
+      [1000, 800, -200],
+      [800, 1200, 400],
+      [1200, 1100, -100]
+    ]
+  );
+  assert.equal(bt.mae, 233.33); // (200 + 400 + 100) / 3
+  assert.equal(bt.rmse, Math.round(Math.sqrt((200 ** 2 + 400 ** 2 + 100 ** 2) / 3) * 100) / 100);
+  // Growth rates are applied for one month: 12%/yr income growth on 3,000 adds about 28.5.
+  const g = backtest(netHistory(hist([1000, 1000])), 12, 0).rows[0];
+  assert.ok(Math.abs(g.predicted - (3000 * Math.pow(1.12, 1 / 12) - 2000)) < 0.01);
+  assert.equal(backtest(netHistory(hist([1000])), 0, 0).n, 0);
+});
+
+test('backtest: the leave-one-out check judges each month with a range built from the others only', () => {
+  const { netHistory, backtest } = load();
+  // Misses of 100, -100, 100 and one big 1,000: the big one is outside the range the other three make,
+  // and each small one is inside the range that includes the big one.
+  const bt = backtest(netHistory(hist([1000, 1100, 1000, 1100, 2100])), 0, 0);
+  assert.deepEqual(plain(bt.rows.map((r) => r.error)), [100, -100, 100, 1000]);
+  assert.deepEqual(plain(bt.loo), { inside: 3, n: 4 });
+  assert.equal(backtest(netHistory(hist([1000, 1100, 1000])), 0, 0).loo, null); // too few months to check
+});
+
+test('forecastBand: 80% range widens with the square root of months ahead', () => {
+  const { forecastBand } = load();
+  const b = plain(forecastBand([1000, 2000, 3000, 4000], 100));
+  assert.equal(b[0].hi, 1128.16); // 1.2816 x 100 x sqrt(1)
+  assert.equal(b[3].hi, 4256.32); // sqrt(4) = 2, so twice as wide
+  assert.ok(
+    b.every((x, i) => Math.abs(x.hi - [1000, 2000, 3000, 4000][i] - ([1000, 2000, 3000, 4000][i] - x.lo)) < 0.011)
+  ); // symmetric
+  assert.deepEqual(plain(forecastBand([5], 0)), [{ lo: 5, hi: 5 }]);
+});
+
+test('whatIf: income, rent and other spending scale separately, and savings rate follows', () => {
+  const { whatIf } = load();
+  const inc = [{ amt: 3000 }, { amt: 1000 }],
+    exp = [
+      { amt: 1500, cat: 'Rent & fees' },
+      { amt: 500, cat: 'Food' },
+      { amt: 200, cat: 'Transport' }
+    ];
+  const same = plain(whatIf(inc, exp, cat, 'Rent & fees', { inc: 0, rent: 0, other: 0 }));
+  assert.deepEqual([same.inc, same.rent, same.other, same.net], [4000, 1500, 700, 1800]);
+  assert.equal(same.rate, 0.45);
+  const w = plain(whatIf(inc, exp, cat, 'Rent & fees', { inc: -10, rent: 20, other: -50 }));
+  assert.deepEqual([w.inc, w.rent, w.other, w.exp, w.net], [3600, 1800, 350, 2150, 1450]);
+  assert.equal(whatIf([], exp, cat, 'Rent & fees', { inc: 0, rent: 0, other: 0 }).rate, null);
+});
