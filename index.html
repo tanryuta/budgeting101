@@ -90,18 +90,55 @@
       <label>Starting balance ($)<input id="fc-bal" type="number" step="1"></label>
       <label>Income growth (%/yr)<input id="fc-gi" type="number" step="0.1"></label>
       <label>Expense growth (%/yr)<input id="fc-ge" type="number" step="0.1"></label>
-      <label>What-if: cut expenses (%)<input id="fc-cut" type="number" min="0" max="100" step="1"></label>
     </div>
     <p class="note" id="fcLink" hidden></p>
     <div id="fcStatus" class="status"></div>
     <svg id="fcSvg" viewBox="0 0 640 260" role="img" aria-label="Projected balance over time"></svg>
-    <p class="legend">Solid line: projected balance. Dashed green line: what-if scenario. A red dot marks the first month the balance goes negative. Growth rates compound monthly. Blue bars along the bottom mark months with a planned trip, whose full cost is subtracted that month. Hover over the chart to see the projected balance for each month.</p>
+    <p class="legend">Solid line: projected balance. Shaded band: likely range, where the balance would land 8 times in 10 if future months vary as much as your past ones. Dashed green line: the what-if below. A red dot marks the first month the balance goes negative. Growth rates compound monthly. Blue bars along the bottom mark months with a planned trip, whose full cost is subtracted that month. Hover over the chart to see each month's figures.</p>
+    <p class="note" id="fcAcc"></p>
     <div class="totals" id="fcStats"></div>
+    <details class="implog">
+      <summary>Backtest month by month</summary>
+      <p class="sub">Each month's net cash flow (income minus spending) as the forecast would have predicted it from the month before, next to what actually happened. A positive miss means the month went better than forecast.</p>
+      <div class="scroll" id="fcBacktest"></div>
+    </details>
+
+    <fieldset class="whatif" id="whatIf">
+      <legend>What-if</legend>
+      <p class="sub">Move a slider to see how a change would affect this month, your emergency fund runway and the forecast (the dashed green line). Nothing you set here changes your budget.</p>
+      <div class="wi-sliders">
+        <label for="wi-inc">Income <output id="wi-inc-o" for="wi-inc"></output></label>
+        <input id="wi-inc" type="range" min="-50" max="50" step="1">
+        <label for="wi-rent">Rent &amp; fees <output id="wi-rent-o" for="wi-rent"></output></label>
+        <input id="wi-rent" type="range" min="-50" max="50" step="1">
+        <label for="wi-other">Other spending <output id="wi-other-o" for="wi-other"></output></label>
+        <input id="wi-other" type="range" min="-50" max="50" step="1">
+      </div>
+      <button type="button" class="tab-x" id="wiReset">Reset sliders</button>
+      <div class="scroll" id="wiStats"></div>
+    </fieldset>
     <details class="implog">
       <summary>Forecast as a table</summary>
       <div class="scroll" id="fcTable"></div>
     </details>
   </section>
+
+  <!-- Export for the budgeting101-sql project, shown under every tab. Built by sqlExport() in js/sqlexport.js. -->
+  <details class="panel backup" id="sqlExport">
+    <summary>Export to SQL</summary>
+    <p class="intro">Download every month as a CSV that the <a href="https://github.com/tanryuta/budgeting101-sql-analysis">budgeting101-sql</a> project loads into its SQLite database, so its data-quality checks and analysis queries run on your own budget. Each item becomes one row on the 1st of its month, with the category you chose here.</p>
+    <div class="toolbar">
+      <button type="button" class="btn inc" id="sqlDownload">Export to SQL</button>
+      <button type="button" class="tab-x" id="sqlCopy">Copy CSV</button>
+    </div>
+    <p id="sqlMsg" class="note" role="status" hidden></p>
+    <p class="sub">Then, in the budgeting101-sql folder:</p>
+    <pre class="cmd"><code>python -m scripts.load_app_export budgeting101_sql.csv
+python -m scripts.run_checks --db outputs/app.db
+python -m scripts.run_queries --db outputs/app.db</code></pre>
+    <label for="sqlText" class="month-bar-label">CSV preview</label>
+    <textarea id="sqlText" rows="6" spellcheck="false" autocomplete="off" readonly></textarea>
+  </details>
 
   <!-- Backup, shown under every tab. Wired up in js/app.js, section 14; checked by readBackup() in js/backup.js. -->
   <details class="panel backup" id="backup">
@@ -122,6 +159,7 @@
 <script type="application/json" id="airportData">{"airports":{"AMS":["Amsterdam Schiphol","Amsterdam","NL",52.31,4.77],"ATL":["Hartsfield-Jackson Atlanta","Atlanta","US",33.64,-84.43],"AUS":["Austin-Bergstrom","Austin","US",30.19,-97.67],"BKK":["Bangkok Suvarnabhumi","Bangkok","TH",13.69,100.75],"BNA":["Nashville Intl","Nashville","US",36.12,-86.68],"BOS":["Boston Logan","Boston","US",42.36,-71.01],"CDG":["Paris Charles de Gaulle","Paris","FR",49.01,2.55],"CLT":["Charlotte Douglas","Charlotte","US",35.21,-80.94],"CUN":["Cancun Intl","Cancun","MX",21.04,-86.87],"DCA":["Washington National","Washington","US",38.85,-77.04],"DEL":["Delhi Indira Gandhi","Delhi","IN",28.56,77.1],"DEN":["Denver Intl","Denver","US",39.86,-104.67],"DFW":["Dallas/Fort Worth","Dallas","US",32.9,-97.04],"DTW":["Detroit Metro","Detroit","US",42.21,-83.35],"DXB":["Dubai Intl","Dubai","AE",25.25,55.36],"EWR":["Newark Liberty","Newark","US",40.69,-74.17],"FLL":["Fort Lauderdale","Fort Lauderdale","US",26.07,-80.15],"FRA":["Frankfurt","Frankfurt","DE",50.03,8.56],"HKG":["Hong Kong Intl","Hong Kong","HK",22.31,113.91],"HND":["Tokyo Haneda","Tokyo","JP",35.55,139.78],"HNL":["Honolulu Intl","Honolulu","US",21.32,-157.92],"IAD":["Washington Dulles","Washington","US",38.95,-77.46],"IAH":["Houston Intercontinental","Houston","US",29.98,-95.34],"ICN":["Seoul Incheon","Seoul","KR",37.46,126.44],"JFK":["New York JFK","New York","US",40.64,-73.78],"KIX":["Osaka Kansai","Osaka","JP",34.43,135.24],"LAS":["Las Vegas Harry Reid","Las Vegas","US",36.08,-115.15],"LAX":["Los Angeles Intl","Los Angeles","US",33.94,-118.41],"LGA":["New York LaGuardia","New York","US",40.78,-73.87],"LHR":["London Heathrow","London","GB",51.47,-0.45],"LIS":["Lisbon Humberto Delgado","Lisbon","PT",38.77,-9.13],"MCO":["Orlando Intl","Orlando","US",28.43,-81.31],"MDW":["Chicago Midway","Chicago","US",41.79,-87.75],"MEX":["Mexico City Intl","Mexico City","MX",19.44,-99.07],"MIA":["Miami Intl","Miami","US",25.79,-80.29],"MNL":["Manila Ninoy Aquino","Manila","PH",14.51,121.02],"MSP":["Minneapolis-St Paul","Minneapolis","US",44.88,-93.22],"NRT":["Tokyo Narita","Tokyo","JP",35.77,140.39],"ORD":["Chicago O'Hare","Chicago","US",41.98,-87.9],"PDX":["Portland Intl","Portland","US",45.59,-122.6],"PHL":["Philadelphia Intl","Philadelphia","US",39.87,-75.24],"PHX":["Phoenix Sky Harbor","Phoenix","US",33.43,-112.01],"PVG":["Shanghai Pudong","Shanghai","CN",31.14,121.81],"SAN":["San Diego Intl","San Diego","US",32.73,-117.19],"SEA":["Seattle-Tacoma","Seattle","US",47.45,-122.31],"SFO":["San Francisco Intl","San Francisco","US",37.62,-122.38],"SIN":["Singapore Changi","Singapore","SG",1.36,103.99],"SLC":["Salt Lake City Intl","Salt Lake City","US",40.79,-111.98],"SYD":["Sydney Kingsford Smith","Sydney","AU",-33.95,151.18],"TPA":["Tampa Intl","Tampa","US",27.98,-82.53],"TPE":["Taipei Taoyuan","Taipei","TW",25.08,121.23],"YEG":["Edmonton Intl","Edmonton","CA",53.31,-113.58],"YHZ":["Halifax Stanfield","Halifax","CA",44.88,-63.51],"YLW":["Kelowna Intl","Kelowna","CA",49.96,-119.38],"YOW":["Ottawa Macdonald-Cartier","Ottawa","CA",45.32,-75.67],"YUL":["Montreal Trudeau","Montreal","CA",45.47,-73.74],"YVR":["Vancouver Intl","Vancouver","CA",49.19,-123.18],"YWG":["Winnipeg Richardson","Winnipeg","CA",49.91,-97.24],"YYC":["Calgary Intl","Calgary","CA",51.13,-114.01],"YYJ":["Victoria Intl","Victoria","CA",48.65,-123.43],"YYZ":["Toronto Pearson","Toronto","CA",43.68,-79.63]},"fields":["name","city","country","lat","lon"],"source":"Hand-entered list of major airports. Coordinates are approximate (two decimals) and only used to measure distance. Run tools/fetch_fares.py for the full OurAirports list."}</script>
 <script src="js/finance.js"></script>
 <script src="js/backup.js"></script>
+<script src="js/sqlexport.js"></script>
 <script src="js/app.js"></script>
 <script src="js/tabs.js"></script>
 </body>

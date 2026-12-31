@@ -360,4 +360,109 @@ function series(inc, exp, gi, ge, n, b, x) {
   }
   return o;
 }
+
+// ---- Forecast range and backtest -------------------------------------------------------------
+// The forecast assumes the picked month repeats. To see how far off that assumption has been,
+// replay it on your own past months: predict each month's net cash flow from the month before
+// (with the same growth rates), and compare with what actually happened.
+
+// Income, spending and net cash flow per month, oldest first. Months after `lastYm` are left out,
+// so a backtest from the picked month never peeks at later months.
+function netHistory(months, lastYm) {
+  return months
+    .filter(function (m) {
+      return m.ym && (!lastYm || m.ym <= lastYm);
+    })
+    .slice()
+    .sort(function (a, b) {
+      return a.ym < b.ym ? -1 : 1;
+    })
+    .map(function (m) {
+      var inc = 0,
+        exp = 0;
+      m.income.forEach(function (x) {
+        inc += x.amt;
+      });
+      m.expenses.forEach(function (x) {
+        exp += x.amt;
+      });
+      return { ym: m.ym, inc: r2(inc), exp: r2(exp), net: r2(inc - exp) };
+    });
+}
+
+// z-score for a central 80% range of a normal distribution (10% chance below, 10% above).
+var Z80 = 1.2816;
+
+// One-month-ahead backtest. For every month after the first: predicted = last month's income and
+// spending grown by one month; error = actual - predicted (positive means you did better than forecast).
+// Returns the rows plus three summaries:
+//   mae  - average size of a miss, in dollars
+//   rmse - root mean squared miss; it weights big misses more and sets the width of the range
+//   loo  - leave-one-out check of the 80% range: each month is tested against a range built from
+//          the OTHER months' misses only, so a month never helps size the range that judges it
+function backtest(hist, gi, ge) {
+  var gI = Math.pow(1 + (+gi || 0) / 100, 1 / 12),
+    gE = Math.pow(1 + (+ge || 0) / 100, 1 / 12),
+    rows = [];
+  for (var t = 1; t < hist.length; t++) {
+    var p = hist[t - 1].inc * gI - hist[t - 1].exp * gE;
+    rows.push({ ym: hist[t].ym, predicted: r2(p), actual: hist[t].net, error: r2(hist[t].net - p) });
+  }
+  var n = rows.length;
+  if (!n) return { rows: rows, n: 0, mae: null, rmse: null, loo: null };
+  var abs = 0,
+    sq = 0;
+  rows.forEach(function (r) {
+    abs += Math.abs(r.error);
+    sq += r.error * r.error;
+  });
+  var loo = null;
+  if (n >= 3) {
+    var inside = 0;
+    rows.forEach(function (r) {
+      var others = Math.sqrt((sq - r.error * r.error) / (n - 1));
+      if (Math.abs(r.error) <= Z80 * others) inside++;
+    });
+    loo = { inside: inside, n: n };
+  }
+  return { rows: rows, n: n, mae: r2(abs / n), rmse: r2(Math.sqrt(sq / n)), loo: loo };
+}
+
+// Likely range around a projected balance. Each month adds one more month's worth of possible miss;
+// if misses are independent from month to month, the spread of the balance grows with the square root
+// of the number of months ahead: month k is base[k-1] +/- Z80 * rmse * sqrt(k).
+function forecastBand(base, rmse) {
+  return base.map(function (b, i) {
+    var w = Z80 * (+rmse || 0) * Math.sqrt(i + 1);
+    return { lo: r2(b - w), hi: r2(b + w) };
+  });
+}
+
+// ---- What-if ---------------------------------------------------------------------------------
+// Income, rent and other spending scaled by percentages (e.g. -10 means 10% less). `rentCat` is the
+// category whose items count as rent. Returns the month as it would look, with savings rate.
+function whatIf(income, expenses, catFn, rentCat, w) {
+  var f = function (p) {
+      return 1 + (+p || 0) / 100;
+    },
+    inc = 0,
+    rent = 0,
+    other = 0;
+  income.forEach(function (x) {
+    inc += x.amt;
+  });
+  expenses.forEach(function (x) {
+    if (catFn(x) === rentCat) rent += x.amt;
+    else other += x.amt;
+  });
+  var o = {
+    inc: r2(inc * f(w.inc)),
+    rent: r2(rent * f(w.rent)),
+    other: r2(other * f(w.other))
+  };
+  o.exp = r2(o.rent + o.other);
+  o.net = r2(o.inc - o.exp);
+  o.rate = o.inc > 0 ? o.net / o.inc : null;
+  return o;
+}
 /* finance-logic:end */

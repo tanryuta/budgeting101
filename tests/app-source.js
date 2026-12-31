@@ -39,7 +39,8 @@ const MARKERS = {
     ['/* csv-pipeline:start', 'function parseCSV'],
     ['/* csv-pipeline:end', 'function impRender']
   ],
-  finance: [['/* finance-logic:start'], ['/* finance-logic:end']]
+  finance: [['/* finance-logic:start'], ['/* finance-logic:end']],
+  sqlExport: [['/* sql-export:start'], ['/* sql-export:end']]
 };
 
 module.exports = { readApp, between, MARKERS };

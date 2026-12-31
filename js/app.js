@@ -1,12 +1,12 @@
 /*
- * Budgeting 101: everything the page does, except the pure logic in js/finance.js and js/backup.js
- * (loaded first) and the section tabs in js/tabs.js (loaded last).
+ * Budgeting 101: everything the page does, except the pure logic in js/finance.js, js/backup.js and
+ * js/sqlexport.js (loaded first) and the section tabs in js/tabs.js (loaded last).
  *
  * The page is plain HTML strings rendered from one saved object. Each numbered section below
  * owns one part of the page; render() at section 3 redraws them all after any change.
  * Text from the user or from an imported file goes through esc() before it is put into HTML.
  */
-/* global readBackup, series, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
+/* global readBackup, series, netHistory, backtest, forecastBand, whatIf, sqlExport, SQL_EXPORT_FILE, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
 (function () {
   // ---------------------------------------------------------------------------
   // 1. Saved data
@@ -26,20 +26,6 @@
         months: [{ id: 1, ym: ymNow(), name: ymLabel(ymNow()), income: saved.income, expenses: saved.expenses }]
       };
   } catch (e) {}
-  if (!data && !state.income.length && !state.expenses.length) {
-    state = {
-      income: [
-        { id: 1, name: 'Salary', amt: 3200 },
-        { id: 2, name: 'Side gig', amt: 400 }
-      ],
-      expenses: [
-        { id: 3, name: 'Rent', amt: 1500 },
-        { id: 4, name: 'Groceries', amt: 600 },
-        { id: 5, name: 'Transport', amt: 250 },
-        { id: 6, name: 'Subscriptions', amt: 120 }
-      ]
-    };
-  }
   function ymNow() {
     var d = new Date();
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
@@ -62,12 +48,48 @@
   function uid() {
     return Date.now() * 1000 + (seq++ % 1000);
   }
-  if (!data) {
-    data = {
-      active: 1,
-      months: [{ id: 1, ym: ymNow(), name: ymLabel(ymNow()), income: state.income, expenses: state.expenses }]
-    };
+  // A new budget starts with six example months, so every chart, the forecast's likely range and its
+  // backtest have something to show. The amounts are made up; edit or remove them.
+  function exampleMonths() {
+    var yms = [ymNow()];
+    while (yms.length < 6) {
+      var p = yms[0].split('-'),
+        y = +p[0],
+        m = +p[1] - 1;
+      if (m < 1) {
+        m = 12;
+        y--;
+      }
+      yms.unshift(y + '-' + ('0' + m).slice(-2));
+    }
+    // One column per month, oldest first; the last month is the starting example.
+    var side = [380, 450, 250, 520, 300, 400],
+      food = [560, 650, 590, 720, 630, 600],
+      move = [230, 260, 240, 310, 220, 250],
+      shop = [0, 0, 180, 0, 95, 0];
+    return yms.map(function (ym, i) {
+      var id = (i + 1) * 10,
+        exp = [
+          { id: id + 3, name: 'Rent', amt: 1500 },
+          { id: id + 4, name: 'Groceries', amt: food[i] },
+          { id: id + 5, name: 'Transport', amt: move[i] },
+          { id: id + 6, name: 'Subscriptions', amt: 120 }
+        ];
+      if (shop[i]) exp.push({ id: id + 7, name: 'Shopping', amt: shop[i] });
+      return {
+        id: i + 1,
+        ym: ym,
+        name: ymLabel(ym),
+        income: [
+          { id: id + 1, name: 'Salary', amt: 3200 },
+          { id: id + 2, name: 'Side gig', amt: side[i] }
+        ],
+        expenses: exp
+      };
+    });
   }
+  // The example also has an emergency fund, so the runway figures on Cash flow and in the what-if show.
+  if (!data) data = { active: 6, months: exampleMonths(), flow: { open: 0, fund: 6000, fixed: {}, budget: {} } };
   state =
     data.months.filter(function (m) {
       return m.id === data.active;
@@ -2367,30 +2389,49 @@
   // 11. 12-month forecast
   // Balance projection from the picked month, with income and expense growth, a what-if cut and trips.
   // ---------------------------------------------------------------------------
-  var fc = data.fc || (data.fc = { bal: 0, gi: 2, ge: 3, cut: 10 }),
-    FK = ['bal', 'gi', 'ge', 'cut'];
+  var fc = data.fc || (data.fc = { bal: 0, gi: 2, ge: 3 }),
+    FK = ['bal', 'gi', 'ge'],
+    WK = ['inc', 'rent', 'other'],
+    RENT_CAT = 'Rent & fees',
+    N_FC = 12;
+  // Older saves had one "cut expenses by %" what-if; it carries over as the Other spending slider.
+  if (!fc.wi) fc.wi = { inc: 0, rent: 0, other: fc.cut === undefined ? -10 : -(+fc.cut || 0) };
+  delete fc.cut;
   FK.forEach(function (k) {
     document.getElementById('fc-' + k).value = fc[k];
   });
+  WK.forEach(function (k) {
+    document.getElementById('wi-' + k).value = fc.wi[k];
+  });
   function m2(n) {
     return (n < 0 ? '-' : '') + money(Math.abs(n));
+  }
+  function pctSigned(v) {
+    return (v > 0 ? '+' : '') + v + '%';
   }
   function shortLbl(ym) {
     var p = ym.split('-');
     return new Date(+p[0], +p[1] - 1, 1).toLocaleString(undefined, { month: 'short', year: '2-digit' });
   }
-  function forecast() {
-    var out = document.getElementById('fcSvg');
-    if (!out) return;
+  function readInputs() {
     FK.forEach(function (k) {
       var v = parseFloat(document.getElementById('fc-' + k).value);
       fc[k] = isNaN(v) ? 0 : v;
     });
-    var n = 12,
-      cut = Math.max(0, Math.min(100, fc.cut));
+    WK.forEach(function (k) {
+      var v = parseFloat(document.getElementById('wi-' + k).value);
+      fc.wi[k] = isNaN(v) ? 0 : Math.max(-100, Math.min(100, v));
+    });
+  }
+  function forecast() {
+    var out = document.getElementById('fcSvg');
+    if (!out) return;
+    readInputs();
     save();
-    var inc = sum(state.income),
-      exp = sum(state.expenses);
+    var n = N_FC,
+      inc = sum(state.income),
+      exp = sum(state.expenses),
+      wi = whatIf(state.income, state.expenses, catOf, RENT_CAT, fc.wi);
     var yms = [],
       ym = state.ym || ymNow();
     for (var i = 0; i < n; i++) {
@@ -2403,15 +2444,22 @@
       }, 0);
     showClosingBalanceLink();
     var base = series(inc, exp, fc.gi, fc.ge, n, fc.bal, trips),
-      alt = series(inc, exp * (1 - cut / 100), fc.gi, fc.ge, n, fc.bal, trips);
+      alt = series(wi.inc, wi.exp, fc.gi, fc.ge, n, fc.bal, trips);
+    // Backtest on the months up to the picked one; with 3 or more misses it sizes the likely range.
+    var bt = backtest(netHistory(data.months, state.ym), fc.gi, fc.ge),
+      band = bt.n >= 3 ? forecastBand(base, bt.rmse) : null;
     var W = 640,
       H = 260,
       L = 62,
       R = 16,
       T = 16,
       B = 32,
-      all = base.concat(alt, [0, fc.bal]),
-      mn = Math.min.apply(null, all),
+      all = base.concat(alt, [0, fc.bal]);
+    if (band)
+      band.forEach(function (b) {
+        all.push(b.lo, b.hi);
+      });
+    var mn = Math.min.apply(null, all),
       mx = Math.max.apply(null, all);
     if (mx === mn) mx = mn + 1;
     function X(i) {
@@ -2448,8 +2496,26 @@
         '</text>'
       );
     }
-    var s =
-      '<rect width="640" height="260" fill="transparent"/><line x1="' +
+    var s = '<rect width="640" height="260" fill="transparent"/>';
+    // The likely range: top edge left to right, then bottom edge right to left, as one shape.
+    if (band)
+      s +=
+        '<polygon class="fc-band" points="' +
+        band
+          .map(function (b, i) {
+            return X(i) + ',' + Y(b.hi);
+          })
+          .concat(
+            band
+              .map(function (b, i) {
+                return X(i) + ',' + Y(b.lo);
+              })
+              .reverse()
+          )
+          .join(' ') +
+        '"/>';
+    s +=
+      '<line x1="' +
       L +
       '" x2="' +
       (W - R) +
@@ -2479,13 +2545,7 @@
           return '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="2.5" style="fill:var(--ok)"/>';
         })
         .join('');
-    var neg = -1;
-    for (var j = 0; j < base.length; j++) {
-      if (base[j] < 0) {
-        neg = j;
-        break;
-      }
-    }
+    var neg = firstNegative(base);
     if (neg >= 0) s += '<circle cx="' + X(neg) + '" cy="' + Y(base[neg]) + '" r="5" style="fill:var(--warn)"/>';
     trips.forEach(function (v, i) {
       if (v > 0)
@@ -2500,17 +2560,19 @@
           money(Math.round(v)) +
           '</title></rect>';
     });
-    fcView = { n: n, L: L, R: R, W: W, T: T, H: H, B: B, base: base, alt: alt, yms: yms, cut: cut, X: X, Y: Y };
+    fcView = { n: n, L: L, R: R, W: W, T: T, H: H, B: B, base: base, alt: alt, band: band, yms: yms, X: X, Y: Y };
+    var tipH = band ? 82 : 64;
     s +=
       '<g id="fcHover" style="display:none;pointer-events:none"><line id="fhL" y1="' +
       T +
       '" y2="' +
       (H - B) +
-      '" style="stroke:var(--muted)" stroke-dasharray="3 3"/><circle id="fhB" r="5.5" style="fill:var(--ink)"/><circle id="fhA" r="5.5" style="fill:var(--ok)"/><g id="fhT"><rect width="176" height="64" rx="8" style="fill:var(--panel);stroke:var(--line)"/><text id="fh1" x="10" y="19" font-size="12" font-weight="700" style="fill:var(--ink)"></text><text id="fh2" x="10" y="37" font-size="12" style="fill:var(--ink)"></text><text id="fh3" x="10" y="54" font-size="12" style="fill:var(--ok)"></text></g></g>';
+      '" style="stroke:var(--muted)" stroke-dasharray="3 3"/><circle id="fhB" r="5.5" style="fill:var(--ink)"/><circle id="fhA" r="5.5" style="fill:var(--ok)"/><g id="fhT"><rect width="196" height="' +
+      tipH +
+      '" rx="8" style="fill:var(--panel);stroke:var(--line)"/><text id="fh1" x="10" y="19" font-size="12" font-weight="700" style="fill:var(--ink)"></text><text id="fh2" x="10" y="37" font-size="12" style="fill:var(--ink)"></text><text id="fh3" x="10" y="54" font-size="12" style="fill:var(--ok)"></text><text id="fh4" x="10" y="72" font-size="12" style="fill:var(--muted)"></text></g></g>';
     out.innerHTML = s;
     var net = inc - exp,
       end = base[n - 1],
-      endAlt = alt[n - 1],
       st = document.getElementById('fcStatus');
     if (neg >= 0) {
       st.className = 'status over';
@@ -2518,7 +2580,14 @@
     } else {
       st.className = 'status ok';
       st.textContent =
-        'Your balance stays positive for the next ' + n + ' months, ending at ' + m2(Math.round(end)) + '.';
+        'Your balance stays positive for the next ' +
+        n +
+        ' months, ending at ' +
+        m2(Math.round(end)) +
+        (band
+          ? ' (likely between ' + m2(Math.round(band[n - 1].lo)) + ' and ' + m2(Math.round(band[n - 1].hi)) + ')'
+          : '') +
+        '.';
     }
     var big = state.expenses.slice().sort(function (a, b) {
       return b.amt - a.amt;
@@ -2531,7 +2600,9 @@
       ['Monthly net now', m2(Math.round(net))],
       ['Savings rate', inc ? Math.round((net / inc) * 100) + '%' : 'n/a'],
       ['Balance in ' + n + ' mo.', m2(Math.round(end))],
-      ['With ' + cut + '% expense cut', m2(Math.round(endAlt))],
+      band
+        ? ['Likely range in ' + n + ' mo.', m2(Math.round(band[n - 1].lo)) + ' to ' + m2(Math.round(band[n - 1].hi))]
+        : ['Likely range', 'needs 4 months'],
       ['Planned trips, next ' + n + ' mo.', money(Math.round(tripSum))],
       [
         'Largest expense',
@@ -2542,11 +2613,13 @@
         return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
       })
       .join('');
+    renderBacktest(bt);
+    renderWhatIf(inc, exp, wi, base, alt, neg);
     // The same projection month by month, for exact figures and for readers who can't use the chart.
     document.getElementById('fcTable').innerHTML =
-      '<table class="cmp"><tr><th>Month</th><th>Money in</th><th>Money out</th><th>Trips</th><th>Balance</th><th>With ' +
-      cut +
-      '% cut</th></tr>' +
+      '<table class="cmp"><tr><th>Month</th><th>Money in</th><th>Money out</th><th>Trips</th><th>Balance</th>' +
+      (band ? '<th>Likely range (80%)</th>' : '') +
+      '<th>What-if</th></tr>' +
       yms
         .map(function (ym, i) {
           var k = i + 1;
@@ -2561,7 +2634,9 @@
             (trips[i] ? money(Math.round(trips[i])) : '—') +
             '</td><td>' +
             m2(Math.round(base[i])) +
-            '</td><td>' +
+            '</td>' +
+            (band ? '<td>' + m2(Math.round(band[i].lo)) + ' to ' + m2(Math.round(band[i].hi)) + '</td>' : '') +
+            '<td>' +
             m2(Math.round(alt[i])) +
             '</td></tr>'
           );
@@ -2569,6 +2644,119 @@
         .join('') +
       '</table>';
   }
+  function firstNegative(a) {
+    for (var j = 0; j < a.length; j++) if (a[j] < 0) return j;
+    return -1;
+  }
+  // How accurate this kind of forecast has been on your own months, in plain words and as a table.
+  function renderBacktest(bt) {
+    var p = document.getElementById('fcAcc'),
+      tbl = document.getElementById('fcBacktest');
+    if (bt.n < 3) {
+      p.textContent =
+        'Backtest: ' +
+        (bt.n ? bt.n + ' past ' + (bt.n === 1 ? 'month' : 'months') + ' so far. ' : '') +
+        'With 4 or more months up to the one you picked, this shows how far the forecast has been off and shades a likely range around it.';
+      tbl.innerHTML = '';
+      tbl.parentNode.hidden = !bt.n;
+    } else {
+      var worst = bt.rows.reduce(function (a, r) {
+        return Math.abs(r.error) > Math.abs(a.error) ? r : a;
+      });
+      p.innerHTML =
+        'Backtest on your last <b>' +
+        bt.n +
+        ' months</b>: predicting each month from the one before missed your net cash flow by <b>' +
+        money(Math.round(bt.mae)) +
+        '</b> on average (largest miss ' +
+        money(Math.round(Math.abs(worst.error))) +
+        ' in ' +
+        esc(ymLabel(worst.ym)) +
+        '). The shaded band is where your balance would land 8 times in 10 if future months vary as much as past ones. ' +
+        'Checked by leaving each month out in turn: <b>' +
+        bt.loo.inside +
+        ' of ' +
+        bt.loo.n +
+        '</b> past months fell inside the range built from the other months.';
+      tbl.parentNode.hidden = false;
+    }
+    if (!bt.n) return;
+    tbl.innerHTML =
+      '<table class="cmp"><tr><th>Month</th><th>Forecast net</th><th>Actual net</th><th>Miss</th></tr>' +
+      bt.rows
+        .map(function (r) {
+          return (
+            '<tr><td>' +
+            esc(ymLabel(r.ym)) +
+            '</td><td>' +
+            m2(Math.round(r.predicted)) +
+            '</td><td>' +
+            m2(Math.round(r.actual)) +
+            '</td><td>' +
+            (r.error > 0 ? '+' : '') +
+            m2(Math.round(r.error)) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</table>';
+  }
+  // The what-if panel: each slider's effect in dollars, and the month, runway and forecast it leads to.
+  function renderWhatIf(inc, exp, wi, base, alt, neg) {
+    var rentNow = 0;
+    state.expenses.forEach(function (x) {
+      if (catOf(x) === RENT_CAT) rentNow += x.amt;
+    });
+    var labels = {
+      inc: money(Math.round(wi.inc)) + ' a month',
+      rent: rentNow ? money(Math.round(wi.rent)) + ' a month' : 'no ' + RENT_CAT + ' items this month',
+      other: money(Math.round(wi.other)) + ' a month'
+    };
+    WK.forEach(function (k) {
+      var t = pctSigned(fc.wi[k]) + ', ' + labels[k];
+      document.getElementById('wi-' + k + '-o').textContent = t;
+      document.getElementById('wi-' + k).setAttribute('aria-valuetext', t);
+    });
+    var fund = +FL.fund || 0,
+      rNow = runway(fund, { outflow: exp }).all,
+      rWi = runway(fund, { outflow: wi.exp }).all,
+      months = function (r) {
+        return r === null ? 'n/a' : r.toFixed(1) + ' mo.';
+      },
+      rate = function (r) {
+        return r === null ? 'n/a' : Math.round(r * 100) + '%';
+      },
+      negAlt = firstNegative(alt),
+      rows = [
+        ['Monthly net', m2(Math.round(inc - exp)), m2(Math.round(wi.net))],
+        ['Savings rate', rate(inc > 0 ? (inc - exp) / inc : null), rate(wi.rate)],
+        [
+          'Emergency fund lasts',
+          fund ? months(rNow) : 'set fund on Cash flow',
+          fund ? months(rWi) : 'set fund on Cash flow'
+        ],
+        ['Balance in ' + N_FC + ' mo.', m2(Math.round(base[N_FC - 1])), m2(Math.round(alt[N_FC - 1]))],
+        [
+          'First month below $0',
+          neg >= 0 ? ymLabel(fcView.yms[neg]) : 'none',
+          negAlt >= 0 ? ymLabel(fcView.yms[negAlt]) : 'none'
+        ]
+      ];
+    document.getElementById('wiStats').innerHTML =
+      '<table class="cmp"><tr><th></th><th>Now</th><th>What-if</th></tr>' +
+      rows
+        .map(function (r) {
+          return '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td><td><b>' + r[2] + '</b></td></tr>';
+        })
+        .join('') +
+      '</table>';
+  }
+  document.getElementById('wiReset').addEventListener('click', function () {
+    WK.forEach(function (k) {
+      document.getElementById('wi-' + k).value = 0;
+    });
+    forecast();
+  });
   // The forecast starts at the end of the picked month. Once an opening balance is set on the
   // Cash flow tab, offer that month's closing balance as the start, so the two tabs agree.
   function showClosingBalanceLink() {
@@ -2609,7 +2797,7 @@
     if (i > v.n - 1) i = v.n - 1;
     var px = v.X(i),
       tx = px + 14;
-    if (tx + 176 > v.W - 4) tx = px - 14 - 176;
+    if (tx + 196 > v.W - 4) tx = px - 14 - 196;
     g.style.display = '';
     fcAt('fhL', 'x1', px);
     fcAt('fhL', 'x2', px);
@@ -2620,7 +2808,10 @@
     fcAt('fhT', 'transform', 'translate(' + tx + ',' + (v.T + 2) + ')');
     document.getElementById('fh1').textContent = ymLabel(v.yms[i]);
     document.getElementById('fh2').textContent = 'Projected: ' + m2(Math.round(v.base[i]));
-    document.getElementById('fh3').textContent = 'With ' + v.cut + '% cut: ' + m2(Math.round(v.alt[i]));
+    document.getElementById('fh3').textContent = 'What-if: ' + m2(Math.round(v.alt[i]));
+    document.getElementById('fh4').textContent = v.band
+      ? 'Likely: ' + m2(Math.round(v.band[i].lo)) + ' to ' + m2(Math.round(v.band[i].hi))
+      : '';
   }
   var fcS = document.getElementById('fcSvg');
   fcS.addEventListener('pointermove', fcShow);
@@ -2630,7 +2821,7 @@
     if (g) g.style.display = 'none';
   });
   document.addEventListener('input', function (e) {
-    if (e.target.id && e.target.id.indexOf('fc-') === 0) forecast();
+    if (e.target.id && (e.target.id.indexOf('fc-') === 0 || e.target.id.indexOf('wi-') === 0)) forecast();
   });
   // ---------------------------------------------------------------------------
   // 12. Cash flow
@@ -3534,6 +3725,70 @@
     restoreBtn.classList.add('confirm');
     restoreBtn.textContent = 'Replace everything with this backup?';
     backupSay('The backup holds ' + r.summary + '. Press again to replace what is saved in this browser.');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 15. Export to SQL
+  // A CSV for the budgeting101-sql project, built by sqlExport() in js/sqlexport.js. The running balance
+  // starts from the Cash flow opening balance, so it matches the Cash flow tab month by month.
+  // ---------------------------------------------------------------------------
+  var sqlText = document.getElementById('sqlText'),
+    sqlMsg = document.getElementById('sqlMsg');
+  function sqlSay(text) {
+    sqlMsg.textContent = text;
+    sqlMsg.hidden = !text;
+  }
+  function buildSqlExport() {
+    var x = sqlExport(data.months, catOf, FL.open);
+    sqlText.value = x.csv;
+    var notes = [];
+    if (x.renamed.length)
+      notes.push(
+        x.renamed.length +
+          (x.renamed.length === 1 ? ' name is' : ' names are') +
+          ' used in more than one category, so each copy has its category added in brackets.'
+      );
+    if (x.skipped) notes.push(x.skipped + ' month(s) without a date were left out.');
+    return { x: x, notes: notes.join(' ') };
+  }
+  document.getElementById('sqlExport').addEventListener('toggle', function (e) {
+    if (e.target.open) buildSqlExport();
+  });
+  document.getElementById('sqlDownload').addEventListener('click', function () {
+    var b = buildSqlExport(),
+      summary = b.x.rows.length + ' rows from ' + data.months.length + ' months. ';
+    try {
+      var url = URL.createObjectURL(new Blob([b.x.csv], { type: 'text/csv' })),
+        a = document.createElement('a');
+      a.href = url;
+      a.download = SQL_EXPORT_FILE;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      sqlSay('Saved ' + SQL_EXPORT_FILE + ': ' + summary + b.notes);
+    } catch (err) {
+      sqlSay('This page can’t save files, so use Copy CSV and save it as ' + SQL_EXPORT_FILE + '. ' + b.notes);
+    }
+  });
+  document.getElementById('sqlCopy').addEventListener('click', function () {
+    var b = buildSqlExport();
+    sqlText.select();
+    var fallback = 'Copying is not allowed here. The CSV is selected, so you can copy it yourself.';
+    try {
+      navigator.clipboard.writeText(b.x.csv).then(
+        function () {
+          sqlSay('CSV copied (' + b.x.rows.length + ' rows). Save it as ' + SQL_EXPORT_FILE + '. ' + b.notes);
+        },
+        function () {
+          sqlSay(fallback);
+        }
+      );
+    } catch (e) {
+      sqlSay(fallback);
+    }
   });
 
   render();
