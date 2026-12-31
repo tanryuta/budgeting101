@@ -1,5 +1,7 @@
 # Budgeting 101
 
+[![Tests](https://github.com/tanryuta/budgeting101/actions/workflows/test.yml/badge.svg)](https://github.com/tanryuta/budgeting101/actions/workflows/test.yml)
+
 A personal budgeting app that turns messy bank exports into a monthly budget, a cash-flow statement, trip savings plans and a 12-month forecast. It runs entirely in the browser: no server, no account, no build step and no libraries. Your numbers stay in your browser's local storage.
 
 **At a glance**
@@ -165,6 +167,8 @@ APP_FILE=path/to/index.html node --test        # test a different copy of the ap
 - `tests/tabs.test.js` (5): the tab markup, keyboard behaviour, and which tab opens first.
 - `tests/backup.test.js` (5): which backups are accepted, which are refused and why.
 - `tools/test_fetch_fares.py` (2): the fare download's transforms, offline.
+
+GitHub Actions runs the Node tests, the fare tool tests and the accuracy report on every push and pull request (`.github/workflows/test.yml`).
 
 The tests load the real code from `index.html` and the `js/` files (through `tests/app-source.js`) and run it in a sandbox, so they always test the app as shipped rather than a copy.
 
