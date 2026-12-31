@@ -1,0 +1,265 @@
+{
+ "accuracy": {
+  "overall": 99,
+  "dev": 100,
+  "holdout": 97,
+  "ofImportedRows": 99,
+  "n": 572,
+  "nHoldout": 202
+ },
+ "income": [
+  24,
+  24
+ ],
+ "transfersExcluded": [
+  3,
+  3
+ ],
+ "monthsWithExactSpending": [
+  34757.060000000005,
+  34757.060000000005
+ ],
+ "perFile": {
+  "A_northshore_chequing.csv": {
+   "truth": 121,
+   "kept": 121,
+   "dupRemoved": 4,
+   "dupTruth": 4,
+   "skipped": 1,
+   "acc": [
+    112,
+    112
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2279.48,
+     2279.48
+    ],
+    "2026-10": [
+     2365.57,
+     2365.57
+    ],
+    "2026-11": [
+     2400.76,
+     2400.76
+    ]
+   }
+  },
+  "B_maple_credit_card.csv": {
+   "truth": 94,
+   "kept": 91,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    87,
+    91
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     1016.02,
+     1016.02
+    ],
+    "2026-10": [
+     977.87,
+     977.87
+    ],
+    "2026-11": [
+     927.91,
+     927.91
+    ]
+   }
+  },
+  "C_rheinland_giro.csv": {
+   "truth": 126,
+   "kept": 126,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 1,
+   "acc": [
+    122,
+    123
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     3062.44,
+     3062.44
+    ],
+    "2026-10": [
+     2621.33,
+     2621.33
+    ],
+    "2026-11": [
+     2684.42,
+     2684.42
+    ]
+   }
+  },
+  "D_thames_current.csv": {
+   "truth": 138,
+   "kept": 138,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    135,
+    135
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2576.86,
+     2576.86
+    ],
+    "2026-10": [
+     2906.72,
+     2906.72
+    ],
+    "2026-11": [
+     2584.65,
+     2584.65
+    ]
+   }
+  },
+  "E_pacific_savings.tsv": {
+   "truth": 120,
+   "kept": 120,
+   "dupRemoved": 3,
+   "dupTruth": 3,
+   "skipped": 3,
+   "acc": [
+    110,
+    111
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2981.73,
+     2981.73
+    ],
+    "2026-10": [
+     2662.12,
+     2662.12
+    ],
+    "2026-11": [
+     2709.18,
+     2709.18
+    ]
+   }
+  }
+ },
+ "perCat": {
+  "Rent & fees": {
+   "support": 24,
+   "precision": 92.3,
+   "recall": 100,
+   "f1": 96
+  },
+  "Credit card": {
+   "support": 15,
+   "precision": 100,
+   "recall": 100,
+   "f1": 100
+  },
+  "Food": {
+   "support": 198,
+   "precision": 100,
+   "recall": 100,
+   "f1": 100
+  },
+  "Entertainment": {
+   "support": 37,
+   "precision": 100,
+   "recall": 100,
+   "f1": 100
+  },
+  "Transport": {
+   "support": 96,
+   "precision": 100,
+   "recall": 96.9,
+   "f1": 98.4
+  },
+  "Subscriptions": {
+   "support": 114,
+   "precision": 100,
+   "recall": 100,
+   "f1": 100
+  },
+  "Utilities": {
+   "support": 21,
+   "precision": 87,
+   "recall": 95.2,
+   "f1": 90.9
+  },
+  "Health": {
+   "support": 24,
+   "precision": 100,
+   "recall": 91.7,
+   "f1": 95.7
+  },
+  "Other": {
+   "support": 43,
+   "precision": 97.7,
+   "recall": 100,
+   "f1": 98.9
+  }
+ },
+ "confusion": {
+  "Food": {
+   "Food": 198
+  },
+  "Subscriptions": {
+   "Subscriptions": 114
+  },
+  "Transport": {
+   "Transport": 93,
+   "Utilities": 3
+  },
+  "Credit card": {
+   "Credit card": 15
+  },
+  "Health": {
+   "Health": 22,
+   "Rent & fees": 2
+  },
+  "Entertainment": {
+   "Entertainment": 37
+  },
+  "Other": {
+   "Other": 43
+  },
+  "Rent & fees": {
+   "Rent & fees": 24
+  },
+  "Utilities": {
+   "Utilities": 20,
+   "Other": 1
+  }
+ },
+ "errors": [
+  [
+   "holdout | ParkMobile | Transport -> Utilities",
+   {
+    "n": 3,
+    "ex": "PARKMOBILE 877-727-5457"
+   }
+  ],
+  [
+   "holdout | Planet Fitness | Health -> Rent & fees",
+   {
+    "n": 2,
+    "ex": "PF CLUB FEES"
+   }
+  ],
+  [
+   "holdout | Stadtwerke | Utilities -> Other",
+   {
+    "n": 1,
+    "ex": "SWM VERSORGUNGS GMBH"
+   }
+  ]
+ ]
+}

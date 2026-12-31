@@ -1,0 +1,421 @@
+file,raw_description,merchant,category,split,kind,count
+A_northshore_chequing.csv,SAVE-ON-FOODS 962 BURNABY,Save On Foods,Food,holdout,expense,1
+A_northshore_chequing.csv,DISNEYPLUS 888-905-7888,Disney Plus,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,POS UBER *TRIP HELP.UBER.COM,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,SKIPTHEDISHES,SkipTheDishes,Food,holdout,expense,1
+A_northshore_chequing.csv,TRADER JOES 552,Trader Joes,Food,holdout,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - MICROSOFT*365 PERSONAL,Microsoft 365,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE MCDONALD'S F1234,McDonalds,Food,dev,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE SAFEWAY STORE 0123,Safeway,Food,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - MASTERCARD PAYMENT,Mastercard Payment,Credit card,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - SHOPPERS DRUG MART 0222,Shoppers Drug Mart,Health,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - LOBLAW CO 1023 TORONTO ON,Loblaws,Food,holdout,expense,1
+A_northshore_chequing.csv,TIM HORTONS #2240,Tim Hortons,Food,holdout,expense,4
+A_northshore_chequing.csv,VISA DEBIT PURCHASE SAFEWAY #4521,Safeway,Food,dev,expense,2
+A_northshore_chequing.csv,PRIME VIDEO*1A2B3,Amazon Prime,Subscriptions,dev,expense,2
+A_northshore_chequing.csv,VISA DEBIT PURCHASE PRESTO AUTL,Presto,Transport,dev,expense,1
+A_northshore_chequing.csv,MCDONALDS 4412,McDonalds,Food,dev,expense,2
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - SHELL C01234 VANCOUVER,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,CINEPLEX ENTERTAINMENT,Cineplex,Entertainment,holdout,expense,2
+A_northshore_chequing.csv,PAYROLL DEPOSIT ACME CORP,Payroll,,,income,3
+A_northshore_chequing.csv,PATREON* MEMBERSHIP,Patreon,Subscriptions,dev,expense,2
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - INTERAC E-TRF SENT ALEX,Transfer,Other,dev,expense,1
+A_northshore_chequing.csv,UBER* TRIP,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,TIM HORTONS 2240 QPS,Tim Hortons,Food,holdout,expense,3
+A_northshore_chequing.csv,POS SHELL GAS STATION #55,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,POS LENSCRAFTERS #77,LensCrafters,Health,holdout,expense,1
+A_northshore_chequing.csv,COSTCO WHSE #0538,Costco,Food,dev,expense,1
+A_northshore_chequing.csv,AMERICAN EXPRESS PMT,Amex Payment,Credit card,dev,expense,1
+A_northshore_chequing.csv,DIRECT DEP ACME CORP PAYROLL,Payroll,,,income,3
+A_northshore_chequing.csv,VISA DEBIT PURCHASE OVERDRAFT FEE,Bank Fee,Rent & fees,dev,expense,1
+A_northshore_chequing.csv,CRAVETV,Crave,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,POS SAFEWAY #4521,Safeway,Food,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,CREDIT INTEREST,Interest,,,income,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE DROPBOX,Dropbox,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,POS SAVE ON FOODS #962,Save On Foods,Food,holdout,expense,2
+A_northshore_chequing.csv,WHOLEFDS MKT 10234,Whole Foods,Food,dev,expense,1
+A_northshore_chequing.csv,POS UBER EATS,Uber Eats,Food,dev,expense,2
+A_northshore_chequing.csv,POS ESSO CIRCLE K 7712,Esso,Transport,dev,expense,1
+A_northshore_chequing.csv,POS THE HOME DEPOT #7012,Home Depot,Other,dev,expense,1
+A_northshore_chequing.csv,SHELL C01234 VANCOUVER,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,POS MC PMT THANK YOU,Mastercard Payment,Credit card,dev,expense,1
+A_northshore_chequing.csv,POS AMAZON PRIME*2K4L1,Amazon Prime,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,SAFEWAY #4521,Safeway,Food,dev,expense,2
+A_northshore_chequing.csv,UBER TRIP,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,ETSY.COM - SHOPNAME,Etsy,Other,dev,expense,1
+A_northshore_chequing.csv,ESSO CIRCLE K 7712,Esso,Transport,dev,expense,1
+A_northshore_chequing.csv,POS AMEX EPAYMENT ACH PMT,Amex Payment,Credit card,dev,expense,2
+A_northshore_chequing.csv,POS MONTHLY ACCOUNT FEE,Bank Fee,Rent & fees,dev,expense,1
+A_northshore_chequing.csv,POS E-TRANSFER SENT JORDAN,Transfer,Other,dev,expense,1
+A_northshore_chequing.csv,CINEPLEX MOVIE TICKETS,Cineplex,Entertainment,holdout,expense,1
+A_northshore_chequing.csv,MICROSOFT*365 PERSONAL,Microsoft 365,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,DISNEY PLUS,Disney Plus,Subscriptions,holdout,expense,2
+A_northshore_chequing.csv,VISA DEBIT PURCHASE CRAVE BELL MEDIA,Crave,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,PRESTO FARE/T6NGJ4,Presto,Transport,dev,expense,1
+A_northshore_chequing.csv,POS UBER TRIP,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,SKIP THE DISHES WINNIPEG,SkipTheDishes,Food,holdout,expense,1
+A_northshore_chequing.csv,UBER *EATS HELP.UBER.COM,Uber Eats,Food,dev,expense,2
+A_northshore_chequing.csv,POS MCDONALD'S F1234,McDonalds,Food,dev,expense,2
+A_northshore_chequing.csv,SAVE ON FOODS #962,Save On Foods,Food,holdout,expense,3
+A_northshore_chequing.csv,SHOPPERS DRUG MART 0222,Shoppers Drug Mart,Health,dev,expense,1
+A_northshore_chequing.csv,DROPBOX*7Q8WE,Dropbox,Subscriptions,dev,expense,2
+A_northshore_chequing.csv,POS PURCHASE SAFEWAY #4521 VANCOUVER BC,Safeway,Food,dev,expense,1
+A_northshore_chequing.csv,POS PETSMART INC 1123,PetSmart,Other,holdout,expense,1
+A_northshore_chequing.csv,POS TRADER JOE'S #552 QPS,Trader Joes,Food,holdout,expense,1
+A_northshore_chequing.csv,INTEREST PAID,Interest,,,income,2
+A_northshore_chequing.csv,VISA DEBIT PURCHASE TIM HORTONS #2240,Tim Hortons,Food,holdout,expense,1
+A_northshore_chequing.csv,SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE WHOLE FOODS MARKET #102,Whole Foods,Food,dev,expense,1
+A_northshore_chequing.csv,POS SHELL OIL 57444,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,COSTCO WHOLESALE W538,Costco,Food,dev,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE LOBLAWS 1023,Loblaws,Food,holdout,expense,1
+A_northshore_chequing.csv,POS PATREON,Patreon,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - UBER *TRIP HELP.UBER.COM,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,POS SHELL C01234 VANCOUVER,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,TRADER JOE'S #552 QPS,Trader Joes,Food,holdout,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,MONTHLY ACCOUNT FEE,Bank Fee,Rent & fees,dev,expense,1
+A_northshore_chequing.csv,POS WHOLE FOODS MARKET #102,Whole Foods,Food,dev,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE PRESTO FARE/T6NGJ4,Presto,Transport,dev,expense,1
+A_northshore_chequing.csv,INTERAC E-TRF SENT ALEX,Transfer,Other,dev,expense,1
+A_northshore_chequing.csv,CRAVE BELL MEDIA,Crave,Subscriptions,holdout,expense,1
+A_northshore_chequing.csv,POS SHOPPERS DRUG MART #22,Shoppers Drug Mart,Health,dev,expense,1
+A_northshore_chequing.csv,MSFT *MICROSOFT 365,Microsoft 365,Subscriptions,dev,expense,1
+A_northshore_chequing.csv,LOBLAWS 1023,Loblaws,Food,holdout,expense,1
+A_northshore_chequing.csv,SAFEWAY STORE 0123,Safeway,Food,dev,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE SKIP THE DISHES WINNIPEG,SkipTheDishes,Food,holdout,expense,1
+A_northshore_chequing.csv,VISA DEBIT PURCHASE COSTCO WHSE #0538,Costco,Food,dev,expense,1
+A_northshore_chequing.csv,UBER *TRIP HELP.UBER.COM,Uber,Transport,dev,expense,1
+A_northshore_chequing.csv,MCDONALD'S F1234,McDonalds,Food,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - UBER* EATS PENDING,Uber Eats,Food,dev,expense,1
+A_northshore_chequing.csv,SHELL GAS STATION #55,Shell,Transport,holdout,expense,1
+A_northshore_chequing.csv,MC PMT THANK YOU,Mastercard Payment,Credit card,dev,expense,1
+A_northshore_chequing.csv,POS TIM HORTONS 2240 QPS,Tim Hortons,Food,holdout,expense,1
+A_northshore_chequing.csv,ESSO 7712,Esso,Transport,dev,expense,1
+A_northshore_chequing.csv,UBER* EATS PENDING,Uber Eats,Food,dev,expense,1
+A_northshore_chequing.csv,CONTACTLESS INTERAC PURCHASE - SAFEWAY #4521,Safeway,Food,dev,expense,1
+B_maple_credit_card.csv,NOFRILLS JOES #3112,No Frills,Food,dev,expense,2
+B_maple_credit_card.csv,MCDONALD'S F1234,McDonalds,Food,dev,expense,3
+B_maple_credit_card.csv,ADOBE *CREATIVE CLD,Adobe,Subscriptions,dev,expense,2
+B_maple_credit_card.csv,DOORDASH*TACO SHOP,DoorDash,Food,holdout,expense,1
+B_maple_credit_card.csv,SPOTIFY USA,Spotify,Subscriptions,holdout,expense,1
+B_maple_credit_card.csv,PF CLUB FEES,Planet Fitness,Health,holdout,expense,1
+B_maple_credit_card.csv,MCDONALDS 4412,McDonalds,Food,dev,expense,3
+B_maple_credit_card.csv,STEAM PURCHASE,Steam,Entertainment,dev,expense,1
+B_maple_credit_card.csv,PRESTO FARE/T6NGJ4,Presto,Transport,dev,expense,2
+B_maple_credit_card.csv,BOWLERO 202,Bowlero,Entertainment,dev,expense,2
+B_maple_credit_card.csv,DD *DOORDASH PIZZAHUT,DoorDash,Food,holdout,expense,3
+B_maple_credit_card.csv,APPLE.COM/BILL,Apple,Subscriptions,holdout,expense,2
+B_maple_credit_card.csv,PETRO CANADA #4412,Petro-Canada,Transport,holdout,expense,3
+B_maple_credit_card.csv,CHIPOTLE ONLINE,Chipotle,Food,holdout,expense,2
+B_maple_credit_card.csv,DROPBOX,Dropbox,Subscriptions,dev,expense,1
+B_maple_credit_card.csv,KEG STEAKHOUSE 12,The Keg,Food,dev,expense,2
+B_maple_credit_card.csv,CRAVE BELL MEDIA,Crave,Subscriptions,holdout,expense,2
+B_maple_credit_card.csv,PAYMENT RECEIVED - THANK YOU,Card payment,,,card-payment,3
+B_maple_credit_card.csv,SHELL OIL 57444,Shell,Transport,holdout,expense,4
+B_maple_credit_card.csv,CINEPLEX MOVIE TICKETS,Cineplex,Entertainment,holdout,expense,1
+B_maple_credit_card.csv,PARKMOBILE 877-727-5457,ParkMobile,Transport,holdout,expense,1
+B_maple_credit_card.csv,VZWRLSS*APOCC VISN,Verizon,Utilities,dev,expense,2
+B_maple_credit_card.csv,FORTISBC ENERGY,FortisBC,Utilities,dev,expense,2
+B_maple_credit_card.csv,SQ *BLUE BOTTLE COFF,Blue Bottle,Food,dev,expense,3
+B_maple_credit_card.csv,GOOGLE *Google Storage,Google,Subscriptions,dev,expense,2
+B_maple_credit_card.csv,LENSCRAFTERS 0077,LensCrafters,Health,holdout,expense,1
+B_maple_credit_card.csv,DISNEY PLUS,Disney Plus,Subscriptions,holdout,expense,1
+B_maple_credit_card.csv,SUBWAY 12345,Subway,Food,holdout,expense,3
+B_maple_credit_card.csv,AMC 4512 ONLINE,AMC,Entertainment,holdout,expense,3
+B_maple_credit_card.csv,TST* THE ALIBI ROOM BAR,The Pub,Entertainment,dev,expense,2
+B_maple_credit_card.csv,MICROSOFT*365 PERSONAL,Microsoft 365,Subscriptions,dev,expense,1
+B_maple_credit_card.csv,PRESTO AUTL,Presto,Transport,dev,expense,1
+B_maple_credit_card.csv,ADOBE INC,Adobe,Subscriptions,dev,expense,1
+B_maple_credit_card.csv,GOOGLE *GOOGLE ONE,Google,Subscriptions,dev,expense,1
+B_maple_credit_card.csv,AMAZON.CA REFUND 1234,Amazon,Other,dev,refund,1
+B_maple_credit_card.csv,SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,2
+B_maple_credit_card.csv,CINEPLEX ENTERTAINMENT,Cineplex,Entertainment,holdout,expense,1
+B_maple_credit_card.csv,UNIQLO CANADA,Uniqlo,Other,dev,expense,1
+B_maple_credit_card.csv,DROPBOX*7Q8WE,Dropbox,Subscriptions,dev,expense,2
+B_maple_credit_card.csv,VERIZON WIRELESS,Verizon,Utilities,dev,expense,1
+B_maple_credit_card.csv,LENSCRAFTERS #77,LensCrafters,Health,holdout,expense,1
+B_maple_credit_card.csv,DOORDASH*THAI EXPRESS,DoorDash,Food,holdout,expense,2
+B_maple_credit_card.csv,PARKMOBILE,ParkMobile,Transport,holdout,expense,2
+B_maple_credit_card.csv,DISNEYPLUS 888-905-7888,Disney Plus,Subscriptions,holdout,expense,2
+B_maple_credit_card.csv,CRAVETV,Crave,Subscriptions,holdout,expense,1
+B_maple_credit_card.csv,MSFT *MICROSOFT 365,Microsoft 365,Subscriptions,dev,expense,2
+B_maple_credit_card.csv,SQ *THE IRISH PUB,The Pub,Entertainment,dev,expense,1
+B_maple_credit_card.csv,PLANET FITNESS,Planet Fitness,Health,holdout,expense,2
+B_maple_credit_card.csv,APPLE.COM/BILL 866-712-7753,Apple,Subscriptions,holdout,expense,1
+B_maple_credit_card.csv,FORTIS BC NATURAL GAS,FortisBC,Utilities,dev,expense,1
+B_maple_credit_card.csv,SHELL GAS STATION #55,Shell,Transport,holdout,expense,2
+B_maple_credit_card.csv,NO FRILLS 3112,No Frills,Food,dev,expense,1
+B_maple_credit_card.csv,CINEPLEX #1234 QPS,Cineplex,Entertainment,holdout,expense,1
+B_maple_credit_card.csv,THE KEG STEAKHOUSE #12,The Keg,Food,dev,expense,1
+B_maple_credit_card.csv,CHIPOTLE 1287,Chipotle,Food,holdout,expense,1
+C_rheinland_giro.csv,GOOGLE *Google Storage,Google,Subscriptions,dev,expense,1
+C_rheinland_giro.csv,MIETE WOHNUNG KOELN,Miete,Rent & fees,dev,expense,3
+C_rheinland_giro.csv,STARBUCKS COFFEE #9876,Starbucks,Food,dev,expense,3
+C_rheinland_giro.csv,STADTWERKE MUENCHEN,Stadtwerke,Utilities,holdout,expense,2
+C_rheinland_giro.csv,ATM WITHDRAWAL 00123,ATM,Other,holdout,expense,1
+C_rheinland_giro.csv,VODAFONE GMBH,Vodafone,Utilities,holdout,expense,2
+C_rheinland_giro.csv,OPENAI *CHATGPT SUBSCR,OpenAI,Subscriptions,holdout,expense,1
+C_rheinland_giro.csv,UBER* TRIP,Uber,Transport,dev,expense,3
+C_rheinland_giro.csv,PATREON* MEMBERSHIP,Patreon,Subscriptions,dev,expense,1
+C_rheinland_giro.csv,DROPBOX,Dropbox,Subscriptions,dev,expense,3
+C_rheinland_giro.csv,ARAL STATION 2233,Aral,Transport,dev,expense,3
+C_rheinland_giro.csv,STARBUCKS STORE 01234,Starbucks,Food,dev,expense,3
+C_rheinland_giro.csv,SHELL OIL 57444,Shell,Transport,holdout,expense,1
+C_rheinland_giro.csv,KONTOFUEHRUNGSGEBUEHR,Kontofuehrung,Rent & fees,holdout,expense,3
+C_rheinland_giro.csv,AIRBNB * HMQ4Z2,Airbnb,Entertainment,dev,expense,1
+C_rheinland_giro.csv,REWE MARKT GMBH,Rewe,Food,dev,expense,6
+C_rheinland_giro.csv,GEHALT MUSTER GMBH,Payroll,,,income,3
+C_rheinland_giro.csv,LIDL DIENSTLEISTUNG,Lidl,Food,dev,expense,4
+C_rheinland_giro.csv,AMZN MKTP CA*2K4L1,Amazon,Other,dev,expense,5
+C_rheinland_giro.csv,STEAM PURCHASE,Steam,Entertainment,dev,expense,3
+C_rheinland_giro.csv,MCDONALDS 4412,McDonalds,Food,dev,expense,4
+C_rheinland_giro.csv,SQ *STARBUCKS 0567,Starbucks,Food,dev,expense,6
+C_rheinland_giro.csv,ADOBE *CREATIVE CLD,Adobe,Subscriptions,dev,expense,1
+C_rheinland_giro.csv,AMZN Mktp US*RT4G2,Amazon,Other,dev,expense,3
+C_rheinland_giro.csv,ALLIANZ VERSICHERUNG,Allianz,Rent & fees,dev,expense,1
+C_rheinland_giro.csv,DM-DROGERIE 1234,dm,Health,dev,expense,3
+C_rheinland_giro.csv,DB VERTRIEB GMBH,Deutsche Bahn,Transport,holdout,expense,3
+C_rheinland_giro.csv,NETFLIX.COM,Netflix,Subscriptions,dev,expense,2
+C_rheinland_giro.csv,KREDITKARTENABRECHNUNG VISA,Kreditkarte,Credit card,holdout,expense,3
+C_rheinland_giro.csv,SHELL GAS STATION #55,Shell,Transport,holdout,expense,3
+C_rheinland_giro.csv,ALDI 64012,Aldi,Food,dev,expense,2
+C_rheinland_giro.csv,ROSSMANN 1234,Rossmann,Health,holdout,expense,2
+C_rheinland_giro.csv,SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,2
+C_rheinland_giro.csv,APPLE.COM/BILL 866-712-7753,Apple,Subscriptions,holdout,expense,2
+C_rheinland_giro.csv,MICROSOFT*365 PERSONAL,Microsoft 365,Subscriptions,dev,expense,1
+C_rheinland_giro.csv,EXPEDIA 72398123,Expedia,Entertainment,dev,expense,1
+C_rheinland_giro.csv,ALLIANZ VERSICHERUNGS-AG,Allianz,Rent & fees,dev,expense,2
+C_rheinland_giro.csv,OPENAI,OpenAI,Subscriptions,holdout,expense,2
+C_rheinland_giro.csv,UBER *TRIP HELP.UBER.COM,Uber,Transport,dev,expense,2
+C_rheinland_giro.csv,ADOBE INC,Adobe,Subscriptions,dev,expense,2
+C_rheinland_giro.csv,SHELL C01234 VANCOUVER,Shell,Transport,holdout,expense,2
+C_rheinland_giro.csv,GOOGLE *YOUTUBEPREMIUM,Google,Subscriptions,dev,expense,2
+C_rheinland_giro.csv,REWE SAGT DANKE 4412,Rewe,Food,dev,expense,3
+C_rheinland_giro.csv,ABM WITHDRAWAL,ATM,Other,holdout,expense,2
+C_rheinland_giro.csv,ALDI SUED SAGT DANKE,Aldi,Food,dev,expense,1
+C_rheinland_giro.csv,NETFLIX.COM 866-579-7172,Netflix,Subscriptions,dev,expense,1
+C_rheinland_giro.csv,SPOTIFY USA,Spotify,Subscriptions,holdout,expense,1
+C_rheinland_giro.csv,VODAFONE LTD,Vodafone,Utilities,holdout,expense,1
+C_rheinland_giro.csv,UBER TRIP,Uber,Transport,dev,expense,1
+C_rheinland_giro.csv,PATREON,Patreon,Subscriptions,dev,expense,2
+C_rheinland_giro.csv,LIDL SAGT DANKE,Lidl,Food,dev,expense,2
+C_rheinland_giro.csv,SONY PLAYSTATION,PlayStation,Entertainment,holdout,expense,1
+C_rheinland_giro.csv,MSFT *MICROSOFT 365,Microsoft 365,Subscriptions,dev,expense,2
+C_rheinland_giro.csv,AMAZON.CA MKTPLACE,Amazon,Other,dev,expense,1
+C_rheinland_giro.csv,MCDONALD'S F1234,McDonalds,Food,dev,expense,2
+C_rheinland_giro.csv,APPLE.COM/BILL,Apple,Subscriptions,holdout,expense,1
+C_rheinland_giro.csv,DIRK ROSSMANN GMBH,Rossmann,Health,holdout,expense,1
+C_rheinland_giro.csv,SWM VERSORGUNGS GMBH,Stadtwerke,Utilities,holdout,expense,1
+D_thames_current.csv,STARBUCKS COFFEE #9876,Starbucks,Food,dev,expense,3
+D_thames_current.csv,SQ *STARBUCKS 0567,Starbucks,Food,dev,expense,2
+D_thames_current.csv,MCDONALDS 4412 ON 07 Sep,McDonalds,Food,dev,expense,1
+D_thames_current.csv,GREGGS PLC ON 03 Sep,Greggs,Food,dev,expense,1
+D_thames_current.csv,PLAYSTATION NETWORK,PlayStation,Entertainment,holdout,expense,2
+D_thames_current.csv,TESCO EXPRESS 5512,Tesco,Food,dev,expense,3
+D_thames_current.csv,TFL.GOV.UK/CP,TfL,Transport,dev,expense,3
+D_thames_current.csv,APPLE.COM/BILL 866-712-7753,Apple,Subscriptions,holdout,expense,1
+D_thames_current.csv,NETFLIX.COM 866-579-7172 ON 10 Sep,Netflix,Subscriptions,dev,expense,1
+D_thames_current.csv,BOOTS UK LTD,Boots,Health,dev,expense,1
+D_thames_current.csv,STO FOXTONS RENT,Rent,Rent & fees,dev,expense,1
+D_thames_current.csv,SAINSBURYS SACAT 0123,Sainsburys,Food,holdout,expense,2
+D_thames_current.csv,SHELL GAS STATION #55,Shell,Transport,holdout,expense,2
+D_thames_current.csv,TFL.GOV.UK/CP ON 04 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,STEAM PURCHASE ON 01 Sep,Steam,Entertainment,dev,expense,1
+D_thames_current.csv,MCDONALD'S F1234 ON 04 Sep,McDonalds,Food,dev,expense,1
+D_thames_current.csv,GREGGS PLC,Greggs,Food,dev,expense,2
+D_thames_current.csv,SPOTIFY P3A12B,Spotify,Subscriptions,holdout,expense,2
+D_thames_current.csv,AMZN Mktp US*RT4G2 ON 11 Sep,Amazon,Other,dev,expense,1
+D_thames_current.csv,STARBUCKS COFFEE #9876 ON 12 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,SHELL OIL 57444 ON 12 Sep,Shell,Transport,holdout,expense,1
+D_thames_current.csv,AMZN MKTP CA*2K4L1,Amazon,Other,dev,expense,2
+D_thames_current.csv,ABM WITHDRAWAL,ATM,Other,holdout,expense,1
+D_thames_current.csv,PRIMARK 221,Primark,Other,dev,expense,1
+D_thames_current.csv,GOOGLE *GOOGLE ONE ON 12 Sep,Google,Subscriptions,dev,expense,1
+D_thames_current.csv,TESCO STORES 3021,Tesco,Food,dev,expense,2
+D_thames_current.csv,SQ *STARBUCKS 0567 ON 12 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,UBER TRIP ON 09 Sep,Uber,Transport,dev,expense,1
+D_thames_current.csv,ADOBE *CREATIVE CLD ON 10 Sep,Adobe,Subscriptions,dev,expense,1
+D_thames_current.csv,SAINSBURYS SACAT 0123 ON 03 Sep,Sainsburys,Food,holdout,expense,2
+D_thames_current.csv,EE LIMITED,EE,Utilities,holdout,expense,3
+D_thames_current.csv,PRET A MANGER 0231,Pret A Manger,Food,dev,expense,1
+D_thames_current.csv,PATREON ON 06 Sep,Patreon,Subscriptions,dev,expense,1
+D_thames_current.csv,BGC ACME UK LTD SALARY,Payroll,,,income,3
+D_thames_current.csv,AMZN Mktp US*RT4G2,Amazon,Other,dev,expense,3
+D_thames_current.csv,UBER* TRIP ON 11 Sep,Uber,Transport,dev,expense,1
+D_thames_current.csv,MICROSOFT*365 PERSONAL ON 10 Sep,Microsoft 365,Subscriptions,dev,expense,1
+D_thames_current.csv,OPENAI *CHATGPT SUBSCR,OpenAI,Subscriptions,holdout,expense,1
+D_thames_current.csv,THAMES WATER UTILITIES ON 09 Sep,Thames Water,Utilities,dev,expense,1
+D_thames_current.csv,BRITISH GAS DD ON 06 Sep,British Gas,Utilities,dev,expense,1
+D_thames_current.csv,COUNCIL TAX DD ON 04 Sep,Council Tax,Rent & fees,dev,expense,1
+D_thames_current.csv,TRAINLINE.COM ON 10 Sep,Trainline,Transport,dev,expense,1
+D_thames_current.csv,DROPBOX*7Q8WE,Dropbox,Subscriptions,dev,expense,2
+D_thames_current.csv,MONTHLY ACCOUNT FEE ON 02 Sep,Bank Fee,Rent & fees,dev,expense,1
+D_thames_current.csv,TFL.GOV.UK/CP ON 10 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,PRET A MANGER 0231 ON 10 Sep,Pret A Manger,Food,dev,expense,1
+D_thames_current.csv,OPENAI ON 04 Sep,OpenAI,Subscriptions,holdout,expense,1
+D_thames_current.csv,AMAZON.COM*MK4T2 ON 07 Sep,Amazon,Other,dev,expense,1
+D_thames_current.csv,PRET A MANGER LONDON,Pret A Manger,Food,dev,expense,2
+D_thames_current.csv,STARBUCKS COFFEE #9876 ON 04 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,FOXTONS LTD RENT,Rent,Rent & fees,dev,expense,1
+D_thames_current.csv,SHELL OIL 57444,Shell,Transport,holdout,expense,1
+D_thames_current.csv,GOOGLE *Google Storage ON 06 Sep,Google,Subscriptions,dev,expense,1
+D_thames_current.csv,STEAMGAMES.COM 4259522,Steam,Entertainment,dev,expense,1
+D_thames_current.csv,SERVICE CHARGE ON 01 Sep,Bank Fee,Rent & fees,dev,expense,1
+D_thames_current.csv,STARBUCKS COFFEE #9876 ON 01 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,PRET A MANGER 0231 ON 02 Sep,Pret A Manger,Food,dev,expense,1
+D_thames_current.csv,BRITISH GAS DD ON 01 Sep,British Gas,Utilities,dev,expense,1
+D_thames_current.csv,SONY PLAYSTATION ON 01 Sep,PlayStation,Entertainment,holdout,expense,1
+D_thames_current.csv,THAMES WATER DD,Thames Water,Utilities,dev,expense,1
+D_thames_current.csv,ATM WITHDRAWAL 00123 ON 06 Sep,ATM,Other,holdout,expense,1
+D_thames_current.csv,BOOTS UK LTD ON 11 Sep,Boots,Health,dev,expense,1
+D_thames_current.csv,GREGGS 2231,Greggs,Food,dev,expense,1
+D_thames_current.csv,SAINSBURY'S S/MKTS ON 04 Sep,Sainsburys,Food,holdout,expense,1
+D_thames_current.csv,MCDONALDS 4412,McDonalds,Food,dev,expense,2
+D_thames_current.csv,TRAINLINE.COM ON 05 Sep,Trainline,Transport,dev,expense,1
+D_thames_current.csv,TFL TRAVEL CH ON 04 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,APPLE.COM/BILL 866-712-7753 ON 09 Sep,Apple,Subscriptions,holdout,expense,1
+D_thames_current.csv,AMZN Mktp US*RT4G2 ON 06 Sep,Amazon,Other,dev,expense,1
+D_thames_current.csv,MICROSOFT*365 PERSONAL,Microsoft 365,Subscriptions,dev,expense,1
+D_thames_current.csv,PATREON ON 09 Sep,Patreon,Subscriptions,dev,expense,1
+D_thames_current.csv,PRIMARK STORES LTD ON 07 Sep,Primark,Other,dev,expense,1
+D_thames_current.csv,MCDONALD'S F1234 ON 06 Sep,McDonalds,Food,dev,expense,1
+D_thames_current.csv,UBER *TRIP HELP.UBER.COM,Uber,Transport,dev,expense,1
+D_thames_current.csv,NETFLIX.COM ON 10 Sep,Netflix,Subscriptions,dev,expense,1
+D_thames_current.csv,UBER *TRIP HELP.UBER.COM ON 01 Sep,Uber,Transport,dev,expense,1
+D_thames_current.csv,ADOBE INC,Adobe,Subscriptions,dev,expense,1
+D_thames_current.csv,AIRBNB * HMQ4Z2,Airbnb,Entertainment,dev,expense,1
+D_thames_current.csv,SQ *STARBUCKS 0567 ON 11 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,GREGGS 2231 ON 10 Sep,Greggs,Food,dev,expense,1
+D_thames_current.csv,LBH COUNCIL TAX ON 05 Sep,Council Tax,Rent & fees,dev,expense,1
+D_thames_current.csv,UBER* TRIP ON 09 Sep,Uber,Transport,dev,expense,1
+D_thames_current.csv,UBER *TRIP HELP.UBER.COM ON 12 Sep,Uber,Transport,dev,expense,1
+D_thames_current.csv,TFL TRAVEL CH ON 09 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,MSFT *MICROSOFT 365,Microsoft 365,Subscriptions,dev,expense,1
+D_thames_current.csv,GOOGLE *YOUTUBEPREMIUM,Google,Subscriptions,dev,expense,1
+D_thames_current.csv,SHELL OIL 57444 ON 10 Sep,Shell,Transport,holdout,expense,2
+D_thames_current.csv,AMAZON.CA MKTPLACE ON 02 Sep,Amazon,Other,dev,expense,1
+D_thames_current.csv,TRAINLINE.COM ON 12 Sep,Trainline,Transport,dev,expense,1
+D_thames_current.csv,SPOTIFY P3A12B ON 01 Sep,Spotify,Subscriptions,holdout,expense,1
+D_thames_current.csv,LBH COUNCIL TAX,Council Tax,Rent & fees,dev,expense,1
+D_thames_current.csv,APPLE.COM/BILL ON 02 Sep,Apple,Subscriptions,holdout,expense,1
+D_thames_current.csv,MCDONALD'S F1234 ON 10 Sep,McDonalds,Food,dev,expense,1
+D_thames_current.csv,TFL.GOV.UK/CP ON 11 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,ADOBE INC ON 03 Sep,Adobe,Subscriptions,dev,expense,1
+D_thames_current.csv,THAMES WATER DD ON 09 Sep,Thames Water,Utilities,dev,expense,1
+D_thames_current.csv,DROPBOX ON 09 Sep,Dropbox,Subscriptions,dev,expense,1
+D_thames_current.csv,CASH WITHDRAWAL BRANCH 412,ATM,Other,holdout,expense,1
+D_thames_current.csv,OPENAI,OpenAI,Subscriptions,holdout,expense,1
+D_thames_current.csv,SERVICE CHARGE,Bank Fee,Rent & fees,dev,expense,1
+D_thames_current.csv,SQ *STARBUCKS 0567 ON 02 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,SAINSBURYS SACAT 0123 ON 04 Sep,Sainsburys,Food,holdout,expense,1
+D_thames_current.csv,BRITISH GAS DD,British Gas,Utilities,dev,expense,1
+D_thames_current.csv,STARBUCKS COFFEE #9876 ON 03 Sep,Starbucks,Food,dev,expense,1
+D_thames_current.csv,NETFLIX.COM 866-579-7172,Netflix,Subscriptions,dev,expense,1
+D_thames_current.csv,BOOTS 1123 ON 06 Sep,Boots,Health,dev,expense,1
+D_thames_current.csv,STEAMGAMES.COM 4259522 ON 10 Sep,Steam,Entertainment,dev,expense,1
+D_thames_current.csv,PRET A MANGER 0231 ON 11 Sep,Pret A Manger,Food,dev,expense,1
+D_thames_current.csv,TESCO STORES 3021 ON 03 Sep,Tesco,Food,dev,expense,1
+D_thames_current.csv,GREGGS 2231 ON 06 Sep,Greggs,Food,dev,expense,1
+D_thames_current.csv,TFL TRAVEL CH ON 10 Sep,TfL,Transport,dev,expense,1
+D_thames_current.csv,FOXTONS LTD RENT ON 12 Sep,Rent,Rent & fees,dev,expense,1
+D_thames_current.csv,PATREON* MEMBERSHIP ON 02 Sep,Patreon,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,MASTERCARD PAYMENT,Mastercard Payment,Credit card,dev,expense,2
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/10 DROPBOX*7Q8WE S326394609129 CARD 4417,Dropbox,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,UBER TRIP,Uber,Transport,dev,expense,3
+E_pacific_savings.tsv,CHEVRON 98123 SAN JOSE CA,Chevron,Transport,holdout,expense,2
+E_pacific_savings.tsv,DIRECT DEP ACME CORP PAYROLL,Payroll,,,income,4
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/15 OPENAI *CHATGPT SUBSCR S593101047817 CARD 4417,OpenAI,Subscriptions,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/06 SQ *THE IRISH PUB S156924117286 CARD 4417,The Pub,Entertainment,dev,expense,1
+E_pacific_savings.tsv,SAFEWAY #4521,Safeway,Food,dev,expense,2
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/11 AMC 4512 ONLINE S224022993096 CARD 4417,AMC,Entertainment,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/13 APPLE.COM/BILL 866-712-7753 S196402336610 CARD 4417,Apple,Subscriptions,holdout,expense,1
+E_pacific_savings.tsv,POS PURCHASE SAFEWAY #4521 VANCOUVER BC,Safeway,Food,dev,expense,3
+E_pacific_savings.tsv,INTEREST PAID,Interest,,,income,3
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/22 MCDONALD'S F1234 S475022845575 CARD 4417,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 SERVICE CHARGE S215467873075 CARD 4417,Bank Fee,Rent & fees,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/26 NYT DIGITAL SUB S216023006523 CARD 4417,NYTimes,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/28 PETRO CANADA #4412 S473358336021 CARD 4417,Petro-Canada,Transport,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/17 NETFLIX.COM S343770508351 CARD 4417,Netflix,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/02 SUBWAY 00451221 S802452607499 CARD 4417,Subway,Food,holdout,expense,1
+E_pacific_savings.tsv,CHIPOTLE 1287,Chipotle,Food,holdout,expense,1
+E_pacific_savings.tsv,DOORDASH*TACO SHOP,DoorDash,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/16 PANERA BREAD 601 S130910474900 CARD 4417,Panera,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/12 MARRIOTT VANCOUVER S129963016416 CARD 4417,Marriott,Entertainment,dev,expense,1
+E_pacific_savings.tsv,VISA PAYMENT THANK YOU,Visa Payment,Credit card,holdout,expense,2
+E_pacific_savings.tsv,UBER EATS,Uber Eats,Food,dev,expense,3
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/17 ATM WITHDRAWAL 00123 S683912575175 CARD 4417,ATM,Other,holdout,expense,1
+E_pacific_savings.tsv,THE HOME DEPOT #7012,Home Depot,Other,dev,expense,2
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/15 KEG STEAKHOUSE 12 S572064731665 CARD 4417,The Keg,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/06 LYFT RIDE SAT 2AM S683290758659 CARD 4417,Lyft,Transport,dev,expense,1
+E_pacific_savings.tsv,MCDONALD'S F1234,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/16 SAFEWAY STORE 0123 S364173955819 CARD 4417,Safeway,Food,dev,expense,1
+E_pacific_savings.tsv,WALGREENS #3321,Walgreens,Health,holdout,expense,3
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/10 WHOLE FOODS MARKET #102 S703464845195 CARD 4417,Whole Foods,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/05 DOORDASH*THAI EXPRESS S762239595968 CARD 4417,DoorDash,Food,holdout,expense,1
+E_pacific_savings.tsv,IMPARK LOT 120,Impark,Transport,dev,expense,2
+E_pacific_savings.tsv,AIRBNB * HMQ4Z2,Airbnb,Entertainment,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/08 PLANET FITNESS S614029677468 CARD 4417,Planet Fitness,Health,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/06 UBER* TRIP S549161653779 CARD 4417,Uber,Transport,dev,expense,1
+E_pacific_savings.tsv,MARRIOTT HOTELS 2233,Marriott,Entertainment,dev,expense,1
+E_pacific_savings.tsv,JIFFY LUBE #1234,Jiffy Lube,Transport,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/07 AMC 4512 ONLINE S244090164266 CARD 4417,AMC,Entertainment,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 AMTRAK .COM 2290 S746086675510 CARD 4417,Amtrak,Transport,holdout,expense,1
+E_pacific_savings.tsv,OPENAI,OpenAI,Subscriptions,holdout,expense,2
+E_pacific_savings.tsv,SAFEWAY STORE 0123,Safeway,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/09 MCDONALDS 4412 S693158018472 CARD 4417,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/08 DOORDASH*TACO SHOP S395012245560 CARD 4417,DoorDash,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/23 LYFT RIDE SAT 2AM S512090352643 CARD 4417,Lyft,Transport,dev,expense,1
+E_pacific_savings.tsv,SQ *THE IRISH PUB,The Pub,Entertainment,dev,expense,1
+E_pacific_savings.tsv,WHOLEFDS MKT 10234,Whole Foods,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/21 MCDONALD'S F1234 S372609954327 CARD 4417,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 KEG STEAKHOUSE 12 S431225887103 CARD 4417,The Keg,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/19 CHIPOTLE 1287 S980114433867 CARD 4417,Chipotle,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/01 ATM WITHDRAWAL 00123 S425591937871 CARD 4417,ATM,Other,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 SUBWAY 12345 S245880094752 CARD 4417,Subway,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/01 PLANET FITNESS S121108044497 CARD 4417,Planet Fitness,Health,holdout,expense,1
+E_pacific_savings.tsv,PANERA BREAD 601,Panera,Food,dev,expense,2
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/24 APPLE.COM/BILL 866-712-7753 S751738879270 CARD 4417,Apple,Subscriptions,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/12 DOORDASH*TACO SHOP S579558104695 CARD 4417,DoorDash,Food,holdout,expense,1
+E_pacific_savings.tsv,PETRO-CANADA 4412,Petro-Canada,Transport,holdout,expense,1
+E_pacific_savings.tsv,CHEVRON 0098123,Chevron,Transport,holdout,expense,1
+E_pacific_savings.tsv,IMPARK00120034,Impark,Transport,dev,expense,1
+E_pacific_savings.tsv,MONTHLY ACCOUNT FEE,Bank Fee,Rent & fees,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/21 DROPBOX*7Q8WE S216132513992 CARD 4417,Dropbox,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,HOME DEPOT 7012,Home Depot,Other,dev,expense,1
+E_pacific_savings.tsv,NETFLIX.COM,Netflix,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/13 NYTIMES*NYTDIGITAL S955631762440 CARD 4417,NYTimes,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PAYROLL DEPOSIT ACME CORP,Payroll,,,income,2
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/20 UBER* EATS PENDING S441581540089 CARD 4417,Uber Eats,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/04 APPLE.COM/BILL 866-712-7753 S389055108791 CARD 4417,Apple,Subscriptions,holdout,expense,1
+E_pacific_savings.tsv,CHIPOTLE ONLINE,Chipotle,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/17 SAFEWAY #4521 S264124674303 CARD 4417,Safeway,Food,dev,expense,1
+E_pacific_savings.tsv,IKEA 0123 RICHMOND,IKEA,Other,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/08 AMC THEATRES 4512 S365557172475 CARD 4417,AMC,Entertainment,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/02 PF CLUB FEES S247785056382 CARD 4417,Planet Fitness,Health,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/08 LYFT *RIDE TUE 9PM S615209285332 CARD 4417,Lyft,Transport,dev,expense,1
+E_pacific_savings.tsv,WHOLE FOODS MARKET #102,Whole Foods,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/11 DROPBOX*7Q8WE S923345366702 CARD 4417,Dropbox,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/24 THE KEG STEAKHOUSE #12 S972929189237 CARD 4417,The Keg,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/23 TST* THE ALIBI ROOM BAR S913147119991 CARD 4417,The Pub,Entertainment,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/20 MASTERCARD PAYMENT S453806410497 CARD 4417,Mastercard Payment,Credit card,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/09 UBER *EATS HELP.UBER.COM S243875346565 CARD 4417,Uber Eats,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 UBER* TRIP S767264568293 CARD 4417,Uber,Transport,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/23 CASH WITHDRAWAL BRANCH 412 S513410335383 CARD 4417,ATM,Other,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/09 MCDONALDS 4412 S140417227591 CARD 4417,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/28 PETRO CANADA #4412 S111974038393 CARD 4417,Petro-Canada,Transport,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/16 UBER TRIP S285250762524 CARD 4417,Uber,Transport,dev,expense,1
+E_pacific_savings.tsv,PAYMENT - VISA,Visa Payment,Credit card,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/07 BEST BUY #962 S418073272658 CARD 4417,Best Buy,Other,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/17 SAFEWAY #4521 S267660690797 CARD 4417,Safeway,Food,dev,expense,1
+E_pacific_savings.tsv,NYTIMES*NYTDIGITAL,NYTimes,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/15 UBER *EATS HELP.UBER.COM S727422658819 CARD 4417,Uber Eats,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/20 AMTRAK TICKET S999095632461 CARD 4417,Amtrak,Transport,holdout,expense,1
+E_pacific_savings.tsv,MCDONALDS 4412,McDonalds,Food,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/27 EBAY O*12-34567 S749105836404 CARD 4417,eBay,Other,holdout,expense,1
+E_pacific_savings.tsv,SUBWAY 12345,Subway,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/03 MONTHLY ACCOUNT FEE S408506027143 CARD 4417,Bank Fee,Rent & fees,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/28 NETFLIX.COM S833002034015 CARD 4417,Netflix,Subscriptions,dev,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/06 DD *DOORDASH PIZZAHUT S599653619900 CARD 4417,DoorDash,Food,holdout,expense,1
+E_pacific_savings.tsv,PURCHASE AUTHORIZED ON 09/21 DOORDASH*TACO SHOP S922416436206 CARD 4417,DoorDash,Food,holdout,expense,1
