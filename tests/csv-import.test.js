@@ -26,12 +26,12 @@ const slice = ([from, to]) => between(source, from, to, appFile);
 // Build a fresh sandbox for each call so tests never share state.
 function load() {
   const code = [
-    "var data={months:[{expenses:[]}]};",
+    'var data={months:[{expenses:[]}]};',
     "var document={getElementById:function(){return {innerHTML:''};}};",
-    "function esc(s){return String(s);}",
-    "function impRender(){}",
-    "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};",
-    slice(MARKERS.rules),   // categories + keyword rules
+    'function esc(s){return String(s);}',
+    'function impRender(){}',
+    'var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false};',
+    slice(MARKERS.rules), // categories + keyword rules
     slice(MARKERS.pipeline) // parsing, cleaning, pipeline
   ].join('\n');
   const ctx = vm.createContext({});
@@ -48,27 +48,42 @@ const months = (ctx) => [...new Set(ctx.imp.tx.map((t) => t.ym))].sort();
 
 test('parseCSV: plain rows, trailing newline adds no empty row', () => {
   const { parseCSV } = load();
-  assert.deepEqual(plain(parseCSV('a,b\n1,2\n')), [['a', 'b'], ['1', '2']]);
+  assert.deepEqual(plain(parseCSV('a,b\n1,2\n')), [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
 });
 
 test('parseCSV: quoted commas and escaped quotes', () => {
   const { parseCSV } = load();
-  assert.deepEqual(
-    plain(parseCSV('x,y\n"Smith, J ""Jr""",5\n')),
-    [['x', 'y'], ['Smith, J "Jr"', '5']]
-  );
+  assert.deepEqual(plain(parseCSV('x,y\n"Smith, J ""Jr""",5\n')), [
+    ['x', 'y'],
+    ['Smith, J "Jr"', '5']
+  ]);
 });
 
 test('parseCSV: CRLF line endings and a newline inside quotes', () => {
   const { parseCSV } = load();
-  assert.deepEqual(plain(parseCSV('a,b\r\n1,2\r\n')), [['a', 'b'], ['1', '2']]);
-  assert.deepEqual(plain(parseCSV('a,b\n"l1\nl2",2')), [['a', 'b'], ['l1\nl2', '2']]);
+  assert.deepEqual(plain(parseCSV('a,b\r\n1,2\r\n')), [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  assert.deepEqual(plain(parseCSV('a,b\n"l1\nl2",2')), [
+    ['a', 'b'],
+    ['l1\nl2', '2']
+  ]);
 });
 
 test('parseCSV: detects semicolon and tab delimiters', () => {
   const { parseCSV } = load();
-  assert.deepEqual(plain(parseCSV('a;b\n1;2')), [['a', 'b'], ['1', '2']]);
-  assert.deepEqual(plain(parseCSV('a\tb\n1\t2')), [['a', 'b'], ['1', '2']]);
+  assert.deepEqual(plain(parseCSV('a;b\n1;2')), [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
+  assert.deepEqual(plain(parseCSV('a\tb\n1\t2')), [
+    ['a', 'b'],
+    ['1', '2']
+  ]);
 });
 
 test('parseCSV: strips a byte-order mark from the first header', () => {
@@ -85,7 +100,7 @@ test('parseAmt: currency symbols, commas, parentheses, minus and DR', () => {
     ['(45.20)', -45.2],
     ['-9.99', -9.99],
     ['12.00 DR', -12],
-    ['  7 ', 7],
+    ['  7 ', 7]
   ];
   for (const [input, expected] of cases) assert.equal(parseAmt(input), expected, input);
 });
@@ -132,7 +147,7 @@ test('norm: strips store numbers, locations, domains and noise words', () => {
     ['DOORDASH*TACO SHOP', 'Doordash'],
     ['ROGERS MOBILE 12345', 'Rogers Mobile'],
     ['12345', 'Unknown'],
-    ['', 'Unknown'],
+    ['', 'Unknown']
   ];
   for (const [raw, expected] of cases) assert.equal(norm(raw), expected, raw);
 });
@@ -249,14 +264,18 @@ test('stripBank and norm: bank prefixes, card suffixes, processor prefixes', () 
 
 test('guess: a "VISA DEBIT" prefix no longer makes a purchase a credit card payment', () => {
   const ctx = load();
-  ctx.impLoad('Date,Description,Amount\n2026-01-05,VISA DEBIT PURCHASE MCDONALDS 4412,-9.50\n2026-01-06,VISA PAYMENT THANK YOU,-300');
+  ctx.impLoad(
+    'Date,Description,Amount\n2026-01-05,VISA DEBIT PURCHASE MCDONALDS 4412,-9.50\n2026-01-06,VISA PAYMENT THANK YOU,-300'
+  );
   assert.equal(ctx.imp.auto['Mcdonalds'], 'Food');
   assert.equal(ctx.imp.auto['Visa Payment'], 'Credit card');
 });
 
 test('pipeline: account details above the header are skipped', () => {
   const ctx = load();
-  ctx.impLoad('My Bank\nAccount,Chequing 1234\n\nDate,Description,Amount,Balance\n09/01/2026,SAFEWAY #1,-$54.47,"$2,345.53"\n09/14/2026,BC HYDRO,-60.00,"$2,285.53"');
+  ctx.impLoad(
+    'My Bank\nAccount,Chequing 1234\n\nDate,Description,Amount,Balance\n09/01/2026,SAFEWAY #1,-$54.47,"$2,345.53"\n09/14/2026,BC HYDRO,-60.00,"$2,285.53"'
+  );
   assert.equal(ctx.imp.pre.length, 2);
   assert.equal(ctx.imp.tx.length, 2);
   assert.equal(ctx.imp.map.bal, 3);
@@ -265,7 +284,9 @@ test('pipeline: account details above the header are skipped', () => {
 
 test('pipeline: semicolon file with decimal comma and German headers', () => {
   const ctx = load();
-  ctx.impLoad('Buchungstag;Empfänger;Betrag (EUR)\n01.09.2026;REWE MARKT GMBH;-1.234,50 €\n03.09.2026;LIDL SAGT DANKE;-12,40 €\n02.09.2026;GEHALT;2.900,00 €');
+  ctx.impLoad(
+    'Buchungstag;Empfänger;Betrag (EUR)\n01.09.2026;REWE MARKT GMBH;-1.234,50 €\n03.09.2026;LIDL SAGT DANKE;-12,40 €\n02.09.2026;GEHALT;2.900,00 €'
+  );
   assert.equal(ctx.imp.dec, ',');
   assert.equal(ctx.imp.dmy, true);
   assert.equal(ctx.imp.mer['Rewe Markt'].net, 1234.5);
@@ -274,7 +295,9 @@ test('pipeline: semicolon file with decimal comma and German headers', () => {
 
 test('pipeline: unsigned amounts with a DEBIT/CREDIT type column', () => {
   const ctx = load();
-  ctx.impLoad('Date\tDescription\tAmount\tType\nSep 02, 2026\tOPENAI\t20.00\tDEBIT\nSep 03, 2026\tPAYROLL\t1500.00\tCREDIT\nPage 1 of 2\nDate\tDescription\tAmount\tType');
+  ctx.impLoad(
+    'Date\tDescription\tAmount\tType\nSep 02, 2026\tOPENAI\t20.00\tDEBIT\nSep 03, 2026\tPAYROLL\t1500.00\tCREDIT\nPage 1 of 2\nDate\tDescription\tAmount\tType'
+  );
   assert.equal(ctx.imp.map.ty, 3);
   assert.equal(ctx.imp.mer['Openai'].net, 20);
   assert.equal(ctx.imp.mer['Payroll'].net, -1500);
@@ -284,7 +307,9 @@ test('pipeline: unsigned amounts with a DEBIT/CREDIT type column', () => {
 
 test('pipeline: card payments received are transfers, refunds are not income', () => {
   const ctx = load();
-  ctx.impLoad('Date,Description,Debit,Credit\n2026-09-01,AMAZON.CA MKTPLACE,20.00,\n2026-09-02,AMAZON.CA REFUND 1234,,35.00\n2026-09-03,PAYMENT RECEIVED - THANK YOU,,500.00');
+  ctx.impLoad(
+    'Date,Description,Debit,Credit\n2026-09-01,AMAZON.CA MKTPLACE,20.00,\n2026-09-02,AMAZON.CA REFUND 1234,,35.00\n2026-09-03,PAYMENT RECEIVED - THANK YOU,,500.00'
+  );
   assert.equal(ctx.imp.xfer.length, 1);
   assert.equal(ctx.imp.tx.length, 2);
   assert.equal(ctx.isInc(ctx.imp.mer['Amazon']), false);
@@ -293,8 +318,14 @@ test('pipeline: card payments received are transfers, refunds are not income', (
 
 test('labelled test set: accuracy does not regress', () => {
   const ctx = load();
-  const ts = JSON.parse(source.match(/<script type="application\/json" id="impTestSet">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</'));
-  const set = { files: ts.files, truth: ts.truth, labels: ts.labels.map((l) => [ts.names[l[0]], l[1], l[2], l[3], l[4], l[5], l[6]]) };
+  const ts = JSON.parse(
+    source.match(/<script type="application\/json" id="impTestSet">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</')
+  );
+  const set = {
+    files: ts.files,
+    truth: ts.truth,
+    labels: ts.labels.map((l) => [ts.names[l[0]], l[1], l[2], l[3], l[4], l[5], l[6]])
+  };
   const R = ctx.impEval(set);
   assert.equal(R.all[1], 572);
   assert.ok(R.all[0] / R.all[1] >= 0.95, 'overall ' + R.all[0] / R.all[1]);

@@ -7,15 +7,20 @@ const path = require('node:path');
 // so the code can be searched by markers whether it lives in one file or several.
 function readApp(file) {
   const html = fs.readFileSync(file, 'utf8');
-  return html.replace(/<script src="([^"]+)"><\/script>/g, (tag, src) =>
-    '<script>\n' + fs.readFileSync(path.join(path.dirname(file), src), 'utf8') + '</script>');
+  return html.replace(
+    /<script src="([^"]+)"><\/script>/g,
+    (tag, src) => '<script>\n' + fs.readFileSync(path.join(path.dirname(file), src), 'utf8') + '</script>'
+  );
 }
 
 // The source between two markers. Each marker can be a list of alternatives, newest first,
 // so older one-file versions of the app (which had no comment markers) still load.
 function between(source, from, to, label = 'the app') {
   const pick = (list, start) => {
-    for (const m of [].concat(list)) { const i = source.indexOf(m, start); if (i >= 0) return i; }
+    for (const m of [].concat(list)) {
+      const i = source.indexOf(m, start);
+      if (i >= 0) return i;
+    }
     return -1;
   };
   const a = pick(from, 0);
@@ -26,8 +31,14 @@ function between(source, from, to, label = 'the app') {
 
 // Marker pairs for the code the tests run. The second entry in each list matches older versions.
 const MARKERS = {
-  rules: [['/* csv-rules:start', 'var CATS=['], ['/* csv-rules:end', 'function prevMonth']],
-  pipeline: [['/* csv-pipeline:start', 'function parseCSV'], ['/* csv-pipeline:end', 'function impRender']],
+  rules: [
+    ['/* csv-rules:start', 'var CATS=['],
+    ['/* csv-rules:end', 'function prevMonth']
+  ],
+  pipeline: [
+    ['/* csv-pipeline:start', 'function parseCSV'],
+    ['/* csv-pipeline:end', 'function impRender']
+  ],
   finance: [['/* finance-logic:start'], ['/* finance-logic:end']]
 };
 
