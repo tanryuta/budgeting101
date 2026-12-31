@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Tests for the CSV import pipeline in Budgeting 101.
+ * Tests for the CSV import pipeline in Budgeting 101 (v1 cases plus v2 cleaning and the labelled test set).
  *
  * The app is a single HTML file, so rather than keeping a second copy of the
  * functions, this test pulls the real source out of index.html and runs it in
@@ -218,4 +218,95 @@ test('pipeline: an empty file does not throw and loads nothing', () => {
   const ctx = load();
   ctx.impLoad('');
   assert.equal(ctx.imp.s, null);
+});
+
+/* ---------- v2: messier bank exports ---------- */
+
+test('parseAmt: decimal comma when detected, unicode minus', () => {
+  const ctx = load();
+  ctx.imp.dec = ',';
+  assert.equal(ctx.parseAmt('-1.234,56 €'), -1234.56);
+  assert.equal(ctx.parseAmt('12,50'), 12.5);
+  ctx.imp.dec = '.';
+  assert.equal(ctx.parseAmt('\u221245.00'), -45);
+});
+
+test('detectDec: votes from the column', () => {
+  const { detectDec } = load();
+  assert.equal(detectDec(['-3,34 €', '2.310,45', '890,00']), ',');
+  assert.equal(detectDec(['$1,234.50', '-9.99', '1,000']), '.');
+});
+
+test('parseDate: month names, compact and dotted dates', () => {
+  const { parseDate } = load();
+  const want = { y: 2026, m: 9, d: 5 };
+  for (const s of ['Sep 05, 2026', '5 Sep 2026', '05-SEP-26', 'September 5th, 2026', '20260905']) {
+    assert.deepEqual(plain(parseDate(s)), want, s);
+  }
+  assert.equal(parseDate('Page 1 of 2'), null);
+});
+
+test('stripBank and norm: bank prefixes, card suffixes, processor prefixes', () => {
+  const { norm, clean } = load();
+  assert.equal(norm('PURCHASE AUTHORIZED ON 09/13 PANERA BREAD 601 S196402336610 CARD 4417'), 'Panera Bread');
+  assert.equal(norm('SQ *BLUE BOTTLE COFFEE'), 'Blue Bottle');
+  assert.equal(norm('UBER *EATS HELP.UBER.COM'), 'Uber Eats');
+  assert.equal(norm('UBER *TRIP HELP.UBER.COM'), 'Uber');
+  assert.equal(clean('VISA DEBIT PURCHASE SAFEWAY STORE 0123'), 'safeway store 0123');
+});
+
+test('guess: a "VISA DEBIT" prefix no longer makes a purchase a credit card payment', () => {
+  const ctx = load();
+  ctx.impLoad('Date,Description,Amount\n2026-01-05,VISA DEBIT PURCHASE MCDONALDS 4412,-9.50\n2026-01-06,VISA PAYMENT THANK YOU,-300');
+  assert.equal(ctx.imp.auto['Mcdonalds'], 'Food');
+  assert.equal(ctx.imp.auto['Visa Payment'], 'Credit card');
+});
+
+test('pipeline: account details above the header are skipped', () => {
+  const ctx = load();
+  ctx.impLoad('My Bank\nAccount,Chequing 1234\n\nDate,Description,Amount,Balance\n09/01/2026,SAFEWAY #1,-$54.47,"$2,345.53"\n09/14/2026,BC HYDRO,-60.00,"$2,285.53"');
+  assert.equal(ctx.imp.pre.length, 2);
+  assert.equal(ctx.imp.tx.length, 2);
+  assert.equal(ctx.imp.map.bal, 3);
+  assert.equal(ctx.imp.mer['Safeway'].net, 54.47);
+});
+
+test('pipeline: semicolon file with decimal comma and German headers', () => {
+  const ctx = load();
+  ctx.impLoad('Buchungstag;Empfänger;Betrag (EUR)\n01.09.2026;REWE MARKT GMBH;-1.234,50 €\n03.09.2026;LIDL SAGT DANKE;-12,40 €\n02.09.2026;GEHALT;2.900,00 €');
+  assert.equal(ctx.imp.dec, ',');
+  assert.equal(ctx.imp.dmy, true);
+  assert.equal(ctx.imp.mer['Rewe Markt'].net, 1234.5);
+  assert.equal(ctx.imp.mer['Gehalt'].net, -2900);
+});
+
+test('pipeline: unsigned amounts with a DEBIT/CREDIT type column', () => {
+  const ctx = load();
+  ctx.impLoad('Date\tDescription\tAmount\tType\nSep 02, 2026\tOPENAI\t20.00\tDEBIT\nSep 03, 2026\tPAYROLL\t1500.00\tCREDIT\nPage 1 of 2\nDate\tDescription\tAmount\tType');
+  assert.equal(ctx.imp.map.ty, 3);
+  assert.equal(ctx.imp.mer['Openai'].net, 20);
+  assert.equal(ctx.imp.mer['Payroll'].net, -1500);
+  assert.equal(ctx.imp.why.hdr, 1);
+  assert.equal(ctx.imp.why.sum, 1);
+});
+
+test('pipeline: card payments received are transfers, refunds are not income', () => {
+  const ctx = load();
+  ctx.impLoad('Date,Description,Debit,Credit\n2026-09-01,AMAZON.CA MKTPLACE,20.00,\n2026-09-02,AMAZON.CA REFUND 1234,,35.00\n2026-09-03,PAYMENT RECEIVED - THANK YOU,,500.00');
+  assert.equal(ctx.imp.xfer.length, 1);
+  assert.equal(ctx.imp.tx.length, 2);
+  assert.equal(ctx.isInc(ctx.imp.mer['Amazon']), false);
+  assert.equal(ctx.imp.auto['Amazon'], 'Other');
+});
+
+test('labelled test set: accuracy does not regress', () => {
+  const ctx = load();
+  const ts = JSON.parse(html.match(/<script type="application\/json" id="impTestSet">([\s\S]*?)<\/script>/)[1].replace(/<\\\//g, '</'));
+  const set = { files: ts.files, truth: ts.truth, labels: ts.labels.map((l) => [ts.names[l[0]], l[1], l[2], l[3], l[4], l[5], l[6]]) };
+  const R = ctx.impEval(set);
+  assert.equal(R.all[1], 572);
+  assert.ok(R.all[0] / R.all[1] >= 0.95, 'overall ' + R.all[0] / R.all[1]);
+  assert.ok(R.holdout[0] / R.holdout[1] >= 0.9, 'holdout ' + R.holdout[0] / R.holdout[1]);
+  assert.deepEqual(plain(R.months), [15, 15]);
+  assert.deepEqual(plain(R.income), [24, 24]);
 });

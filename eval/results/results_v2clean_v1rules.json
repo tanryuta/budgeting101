@@ -1,0 +1,729 @@
+{
+ "accuracy": {
+  "overall": 40,
+  "dev": 40.5,
+  "holdout": 39.1,
+  "ofImportedRows": 40,
+  "n": 572,
+  "nHoldout": 202
+ },
+ "income": [
+  24,
+  24
+ ],
+ "transfersExcluded": [
+  3,
+  3
+ ],
+ "monthsWithExactSpending": [
+  34757.060000000005,
+  34757.060000000005
+ ],
+ "perFile": {
+  "A_northshore_chequing.csv": {
+   "truth": 121,
+   "kept": 121,
+   "dupRemoved": 4,
+   "dupTruth": 4,
+   "skipped": 1,
+   "acc": [
+    68,
+    112
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2279.48,
+     2279.48
+    ],
+    "2026-10": [
+     2365.57,
+     2365.57
+    ],
+    "2026-11": [
+     2400.76,
+     2400.76
+    ]
+   }
+  },
+  "B_maple_credit_card.csv": {
+   "truth": 94,
+   "kept": 91,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    20,
+    91
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     1016.02,
+     1016.02
+    ],
+    "2026-10": [
+     977.87,
+     977.87
+    ],
+    "2026-11": [
+     927.91,
+     927.91
+    ]
+   }
+  },
+  "C_rheinland_giro.csv": {
+   "truth": 126,
+   "kept": 126,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 1,
+   "acc": [
+    39,
+    123
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     3062.44,
+     3062.44
+    ],
+    "2026-10": [
+     2621.33,
+     2621.33
+    ],
+    "2026-11": [
+     2684.42,
+     2684.42
+    ]
+   }
+  },
+  "D_thames_current.csv": {
+   "truth": 138,
+   "kept": 138,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    47,
+    135
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2576.86,
+     2576.86
+    ],
+    "2026-10": [
+     2906.72,
+     2906.72
+    ],
+    "2026-11": [
+     2584.65,
+     2584.65
+    ]
+   }
+  },
+  "E_pacific_savings.tsv": {
+   "truth": 120,
+   "kept": 120,
+   "dupRemoved": 3,
+   "dupTruth": 3,
+   "skipped": 3,
+   "acc": [
+    55,
+    111
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2981.73,
+     2981.73
+    ],
+    "2026-10": [
+     2662.12,
+     2662.12
+    ],
+    "2026-11": [
+     2709.18,
+     2709.18
+    ]
+   }
+  }
+ },
+ "perCat": {
+  "Rent & fees": {
+   "support": 24,
+   "precision": 85.7,
+   "recall": 50,
+   "f1": 63.2
+  },
+  "Credit card": {
+   "support": 15,
+   "precision": 100,
+   "recall": 80,
+   "f1": 88.9
+  },
+  "Food": {
+   "support": 198,
+   "precision": 100,
+   "recall": 38.4,
+   "f1": 55.5
+  },
+  "Entertainment": {
+   "support": 37,
+   "precision": 70,
+   "recall": 18.9,
+   "f1": 29.8
+  },
+  "Transport": {
+   "support": 96,
+   "precision": 90,
+   "recall": 37.5,
+   "f1": 52.9
+  },
+  "Subscriptions": {
+   "support": 114,
+   "precision": 100,
+   "recall": 31.6,
+   "f1": 48
+  },
+  "Utilities": {
+   "support": 21,
+   "precision": 50,
+   "recall": 14.3,
+   "f1": 22.2
+  },
+  "Health": {
+   "support": 24,
+   "precision": 100,
+   "recall": 16.7,
+   "f1": 28.6
+  },
+  "Other": {
+   "support": 43,
+   "precision": 11.5,
+   "recall": 100,
+   "f1": 20.6
+  }
+ },
+ "confusion": {
+  "Food": {
+   "Food": 76,
+   "Other": 122
+  },
+  "Subscriptions": {
+   "Subscriptions": 36,
+   "Other": 78
+  },
+  "Transport": {
+   "Transport": 36,
+   "Other": 54,
+   "Utilities": 3,
+   "Entertainment": 3
+  },
+  "Credit card": {
+   "Credit card": 12,
+   "Other": 3
+  },
+  "Health": {
+   "Other": 18,
+   "Rent & fees": 2,
+   "Health": 4
+  },
+  "Entertainment": {
+   "Entertainment": 7,
+   "Other": 30
+  },
+  "Other": {
+   "Other": 43
+  },
+  "Rent & fees": {
+   "Rent & fees": 12,
+   "Other": 12
+  },
+  "Utilities": {
+   "Other": 14,
+   "Transport": 4,
+   "Utilities": 3
+  }
+ },
+ "errors": [
+  [
+   "dev | McDonalds | Food -> Other",
+   {
+    "n": 30,
+    "ex": "VISA DEBIT PURCHASE MCDONALD'S F1234"
+   }
+  ],
+  [
+   "holdout | Shell | Transport -> Other",
+   {
+    "n": 15,
+    "ex": "CONTACTLESS INTERAC PURCHASE - SHELL C01234 VANCOUVER"
+   }
+  ],
+  [
+   "dev | Dropbox | Subscriptions -> Other",
+   {
+    "n": 15,
+    "ex": "VISA DEBIT PURCHASE DROPBOX"
+   }
+  ],
+  [
+   "dev | Starbucks | Food -> Other",
+   {
+    "n": 14,
+    "ex": "STARBUCKS STORE 01234"
+   }
+  ],
+  [
+   "dev | Microsoft 365 | Subscriptions -> Other",
+   {
+    "n": 12,
+    "ex": "CONTACTLESS INTERAC PURCHASE - MICROSOFT*365 PERSONAL"
+   }
+  ],
+  [
+   "holdout | Apple | Subscriptions -> Other",
+   {
+    "n": 12,
+    "ex": "APPLE.COM/BILL"
+   }
+  ],
+  [
+   "holdout | Tim Hortons | Food -> Other",
+   {
+    "n": 9,
+    "ex": "TIM HORTONS #2240"
+   }
+  ],
+  [
+   "dev | Adobe | Subscriptions -> Other",
+   {
+    "n": 9,
+    "ex": "ADOBE *CREATIVE CLD"
+   }
+  ],
+  [
+   "holdout | OpenAI | Subscriptions -> Other",
+   {
+    "n": 9,
+    "ex": "OPENAI *CHATGPT SUBSCR"
+   }
+  ],
+  [
+   "dev | Rewe | Food -> Other",
+   {
+    "n": 9,
+    "ex": "REWE MARKT GMBH"
+   }
+  ],
+  [
+   "dev | Presto | Transport -> Other",
+   {
+    "n": 6,
+    "ex": "VISA DEBIT PURCHASE PRESTO AUTL"
+   }
+  ],
+  [
+   "holdout | Crave | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "CRAVETV"
+   }
+  ],
+  [
+   "holdout | Petro-Canada | Transport -> Other",
+   {
+    "n": 6,
+    "ex": "PETRO CANADA #4412"
+   }
+  ],
+  [
+   "holdout | Chipotle | Food -> Other",
+   {
+    "n": 6,
+    "ex": "CHIPOTLE ONLINE"
+   }
+  ],
+  [
+   "dev | The Keg | Food -> Other",
+   {
+    "n": 6,
+    "ex": "KEG STEAKHOUSE 12"
+   }
+  ],
+  [
+   "dev | Google | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "GOOGLE *Google Storage"
+   }
+  ],
+  [
+   "holdout | Subway | Food -> Other",
+   {
+    "n": 6,
+    "ex": "SUBWAY 12345"
+   }
+  ],
+  [
+   "holdout | AMC | Entertainment -> Other",
+   {
+    "n": 6,
+    "ex": "AMC 4512 ONLINE"
+   }
+  ],
+  [
+   "dev | The Pub | Entertainment -> Other",
+   {
+    "n": 6,
+    "ex": "TST* THE ALIBI ROOM BAR"
+   }
+  ],
+  [
+   "dev | Patreon | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "PATREON* MEMBERSHIP"
+   }
+  ],
+  [
+   "dev | Lidl | Food -> Other",
+   {
+    "n": 6,
+    "ex": "LIDL DIENSTLEISTUNG"
+   }
+  ],
+  [
+   "dev | Greggs | Food -> Other",
+   {
+    "n": 6,
+    "ex": "GREGGS PLC ON 03 Sep"
+   }
+  ],
+  [
+   "dev | Tesco | Food -> Other",
+   {
+    "n": 6,
+    "ex": "TESCO EXPRESS 5512"
+   }
+  ],
+  [
+   "dev | TfL | Transport -> Other",
+   {
+    "n": 6,
+    "ex": "TFL.GOV.UK/CP"
+   }
+  ],
+  [
+   "holdout | Sainsburys | Food -> Other",
+   {
+    "n": 6,
+    "ex": "SAINSBURYS SACAT 0123"
+   }
+  ],
+  [
+   "dev | Pret A Manger | Food -> Other",
+   {
+    "n": 6,
+    "ex": "PRET A MANGER 0231"
+   }
+  ],
+  [
+   "dev | Steam | Entertainment -> Other",
+   {
+    "n": 5,
+    "ex": "STEAM PURCHASE"
+   }
+  ],
+  [
+   "holdout | PlayStation | Entertainment -> Other",
+   {
+    "n": 4,
+    "ex": "SONY PLAYSTATION"
+   }
+  ],
+  [
+   "holdout | SkipTheDishes | Food -> Other",
+   {
+    "n": 3,
+    "ex": "SKIPTHEDISHES"
+   }
+  ],
+  [
+   "dev | Shoppers Drug Mart | Health -> Other",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - SHOPPERS DRUG MART 0222"
+   }
+  ],
+  [
+   "holdout | LensCrafters | Health -> Other",
+   {
+    "n": 3,
+    "ex": "POS LENSCRAFTERS #77"
+   }
+  ],
+  [
+   "dev | Esso | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "POS ESSO CIRCLE K 7712"
+   }
+  ],
+  [
+   "dev | No Frills | Food -> Other",
+   {
+    "n": 3,
+    "ex": "NOFRILLS JOES #3112"
+   }
+  ],
+  [
+   "holdout | ParkMobile | Transport -> Utilities",
+   {
+    "n": 3,
+    "ex": "PARKMOBILE 877-727-5457"
+   }
+  ],
+  [
+   "dev | Verizon | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "VZWRLSS*APOCC VISN"
+   }
+  ],
+  [
+   "dev | Blue Bottle | Food -> Other",
+   {
+    "n": 3,
+    "ex": "SQ *BLUE BOTTLE COFF"
+   }
+  ],
+  [
+   "dev | Miete | Rent & fees -> Other",
+   {
+    "n": 3,
+    "ex": "MIETE WOHNUNG KOELN"
+   }
+  ],
+  [
+   "holdout | Stadtwerke | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "STADTWERKE MUENCHEN"
+   }
+  ],
+  [
+   "holdout | Vodafone | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "VODAFONE GMBH"
+   }
+  ],
+  [
+   "dev | Aral | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "ARAL STATION 2233"
+   }
+  ],
+  [
+   "holdout | Kontofuehrung | Rent & fees -> Other",
+   {
+    "n": 3,
+    "ex": "KONTOFUEHRUNGSGEBUEHR"
+   }
+  ],
+  [
+   "dev | Airbnb | Entertainment -> Other",
+   {
+    "n": 3,
+    "ex": "AIRBNB * HMQ4Z2"
+   }
+  ],
+  [
+   "dev | Allianz | Rent & fees -> Other",
+   {
+    "n": 3,
+    "ex": "ALLIANZ VERSICHERUNG"
+   }
+  ],
+  [
+   "dev | dm | Health -> Other",
+   {
+    "n": 3,
+    "ex": "DM-DROGERIE 1234"
+   }
+  ],
+  [
+   "holdout | Deutsche Bahn | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "DB VERTRIEB GMBH"
+   }
+  ],
+  [
+   "holdout | Rossmann | Health -> Other",
+   {
+    "n": 3,
+    "ex": "ROSSMANN 1234"
+   }
+  ],
+  [
+   "dev | Boots | Health -> Other",
+   {
+    "n": 3,
+    "ex": "BOOTS UK LTD"
+   }
+  ],
+  [
+   "holdout | EE | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "EE LIMITED"
+   }
+  ],
+  [
+   "dev | British Gas | Utilities -> Transport",
+   {
+    "n": 3,
+    "ex": "BRITISH GAS DD ON 06 Sep"
+   }
+  ],
+  [
+   "dev | Trainline | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "TRAINLINE.COM ON 10 Sep"
+   }
+  ],
+  [
+   "dev | Bank Fee | Rent & fees -> Other",
+   {
+    "n": 3,
+    "ex": "SERVICE CHARGE ON 01 Sep"
+   }
+  ],
+  [
+   "dev | TfL | Transport -> Entertainment",
+   {
+    "n": 3,
+    "ex": "TFL TRAVEL CH ON 04 Sep"
+   }
+  ],
+  [
+   "holdout | Chevron | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "CHEVRON 98123 SAN JOSE CA"
+   }
+  ],
+  [
+   "dev | NYTimes | Subscriptions -> Other",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/26 NYT DIGITAL SUB S216023006523 CARD 4417"
+   }
+  ],
+  [
+   "dev | Panera | Food -> Other",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/16 PANERA BREAD 601 S130910474900 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Walgreens | Health -> Other",
+   {
+    "n": 3,
+    "ex": "WALGREENS #3321"
+   }
+  ],
+  [
+   "dev | Impark | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "IMPARK LOT 120"
+   }
+  ],
+  [
+   "dev | Mastercard Payment | Credit card -> Other",
+   {
+    "n": 2,
+    "ex": "POS MC PMT THANK YOU"
+   }
+  ],
+  [
+   "holdout | Planet Fitness | Health -> Rent & fees",
+   {
+    "n": 2,
+    "ex": "PF CLUB FEES"
+   }
+  ],
+  [
+   "dev | Bowlero | Entertainment -> Other",
+   {
+    "n": 2,
+    "ex": "BOWLERO 202"
+   }
+  ],
+  [
+   "dev | FortisBC | Utilities -> Other",
+   {
+    "n": 2,
+    "ex": "FORTISBC ENERGY"
+   }
+  ],
+  [
+   "dev | Marriott | Entertainment -> Other",
+   {
+    "n": 2,
+    "ex": "PURCHASE AUTHORIZED ON 09/12 MARRIOTT VANCOUVER S129963016416 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Amtrak | Transport -> Other",
+   {
+    "n": 2,
+    "ex": "PURCHASE AUTHORIZED ON 09/03 AMTRAK .COM 2290 S746086675510 CARD 4417"
+   }
+  ],
+  [
+   "dev | Amex Payment | Credit card -> Other",
+   {
+    "n": 1,
+    "ex": "AMERICAN EXPRESS PMT"
+   }
+  ],
+  [
+   "dev | FortisBC | Utilities -> Transport",
+   {
+    "n": 1,
+    "ex": "FORTIS BC NATURAL GAS"
+   }
+  ],
+  [
+   "holdout | Cineplex | Entertainment -> Other",
+   {
+    "n": 1,
+    "ex": "CINEPLEX #1234 QPS"
+   }
+  ],
+  [
+   "dev | Expedia | Entertainment -> Other",
+   {
+    "n": 1,
+    "ex": "EXPEDIA 72398123"
+   }
+  ],
+  [
+   "dev | Jiffy Lube | Transport -> Other",
+   {
+    "n": 1,
+    "ex": "JIFFY LUBE #1234"
+   }
+  ]
+ ]
+}

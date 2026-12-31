@@ -1,0 +1,1199 @@
+{
+ "accuracy": {
+  "overall": 11.7,
+  "dev": 11.1,
+  "holdout": 12.9,
+  "ofImportedRows": 19.8,
+  "n": 572,
+  "nHoldout": 202
+ },
+ "income": [
+  12,
+  24
+ ],
+ "transfersExcluded": [
+  0,
+  3
+ ],
+ "monthsWithExactSpending": [
+  10012.16,
+  34757.060000000005
+ ],
+ "perFile": {
+  "A_northshore_chequing.csv": {
+   "truth": 121,
+   "kept": 121,
+   "dupRemoved": 4,
+   "dupTruth": 4,
+   "skipped": 4,
+   "acc": [
+    0,
+    112
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     0,
+     2279.48
+    ],
+    "2026-10": [
+     0,
+     2365.57
+    ],
+    "2026-11": [
+     0,
+     2400.76
+    ]
+   }
+  },
+  "B_maple_credit_card.csv": {
+   "truth": 94,
+   "kept": 94,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    19,
+    91
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     1016.02,
+     1016.02
+    ],
+    "2026-10": [
+     1010.72,
+     977.87
+    ],
+    "2026-11": [
+     927.91,
+     927.91
+    ]
+   }
+  },
+  "C_rheinland_giro.csv": {
+   "truth": 126,
+   "kept": 56,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 74,
+   "acc": [
+    0,
+    123
+   ],
+   "unlabelledKept": 56,
+   "spend": {
+    "2026-09": [
+     72553609.13,
+     3062.44
+    ],
+    "2026-10": [
+     34301.27,
+     2621.33
+    ],
+    "2026-11": [
+     77075,
+     2684.42
+    ]
+   }
+  },
+  "D_thames_current.csv": {
+   "truth": 138,
+   "kept": 138,
+   "dupRemoved": 0,
+   "dupTruth": 0,
+   "skipped": 0,
+   "acc": [
+    48,
+    135
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     2576.86,
+     2576.86
+    ],
+    "2026-10": [
+     2906.72,
+     2906.72
+    ],
+    "2026-11": [
+     2584.65,
+     2584.65
+    ]
+   }
+  },
+  "E_pacific_savings.tsv": {
+   "truth": 120,
+   "kept": 0,
+   "dupRemoved": 0,
+   "dupTruth": 3,
+   "skipped": 126,
+   "acc": [
+    0,
+    111
+   ],
+   "unlabelledKept": 0,
+   "spend": {
+    "2026-09": [
+     0,
+     2981.73
+    ],
+    "2026-10": [
+     0,
+     2662.12
+    ],
+    "2026-11": [
+     0,
+     2709.18
+    ]
+   }
+  }
+ },
+ "perCat": {
+  "Rent & fees": {
+   "support": 24,
+   "precision": 87.5,
+   "recall": 29.2,
+   "f1": 43.8
+  },
+  "Credit card": {
+   "support": 15,
+   "precision": 0,
+   "recall": 0,
+   "f1": 0
+  },
+  "Food": {
+   "support": 198,
+   "precision": 100,
+   "recall": 6.6,
+   "f1": 12.3
+  },
+  "Entertainment": {
+   "support": 37,
+   "precision": 57.1,
+   "recall": 10.8,
+   "f1": 18.2
+  },
+  "Transport": {
+   "support": 96,
+   "precision": 71.4,
+   "recall": 10.4,
+   "f1": 18.2
+  },
+  "Subscriptions": {
+   "support": 114,
+   "precision": 100,
+   "recall": 11.4,
+   "f1": 20.5
+  },
+  "Utilities": {
+   "support": 21,
+   "precision": 50,
+   "recall": 14.3,
+   "f1": 22.2
+  },
+  "Health": {
+   "support": 24,
+   "precision": 100,
+   "recall": 8.3,
+   "f1": 15.4
+  },
+  "Other": {
+   "support": 43,
+   "precision": 9.3,
+   "recall": 34.9,
+   "f1": 14.6
+  }
+ },
+ "confusion": {
+  "Food": {
+   "Income": 51,
+   "Other": 56,
+   "Food": 13,
+   "Not imported": 78
+  },
+  "Subscriptions": {
+   "Income": 21,
+   "Other": 38,
+   "Subscriptions": 13,
+   "Not imported": 42
+  },
+  "Transport": {
+   "Income": 18,
+   "Other": 23,
+   "Utilities": 3,
+   "Transport": 10,
+   "Not imported": 39,
+   "Entertainment": 3
+  },
+  "Credit card": {
+   "Income": 6,
+   "Not imported": 9
+  },
+  "Health": {
+   "Income": 4,
+   "Rent & fees": 1,
+   "Other": 5,
+   "Health": 2,
+   "Not imported": 12
+  },
+  "Entertainment": {
+   "Income": 3,
+   "Other": 15,
+   "Entertainment": 4,
+   "Not imported": 15
+  },
+  "Other": {
+   "Income": 7,
+   "Other": 15,
+   "Not imported": 21
+  },
+  "Rent & fees": {
+   "Income": 3,
+   "Not imported": 12,
+   "Rent & fees": 7,
+   "Other": 2
+  },
+  "Utilities": {
+   "Other": 8,
+   "Transport": 4,
+   "Not imported": 6,
+   "Utilities": 3
+  }
+ },
+ "errors": [
+  [
+   "dev | McDonalds | Food -> Other",
+   {
+    "n": 12,
+    "ex": "MCDONALD'S F1234"
+   }
+  ],
+  [
+   "dev | Starbucks | Food -> Not imported",
+   {
+    "n": 12,
+    "ex": "STARBUCKS COFFEE #9876"
+   }
+  ],
+  [
+   "dev | Uber | Transport -> Not imported",
+   {
+    "n": 12,
+    "ex": "UBER* TRIP"
+   }
+  ],
+  [
+   "dev | McDonalds | Food -> Not imported",
+   {
+    "n": 12,
+    "ex": "MCDONALDS 4412"
+   }
+  ],
+  [
+   "dev | Safeway | Food -> Income",
+   {
+    "n": 9,
+    "ex": "VISA DEBIT PURCHASE SAFEWAY STORE 0123"
+   }
+  ],
+  [
+   "holdout | Tim Hortons | Food -> Income",
+   {
+    "n": 9,
+    "ex": "TIM HORTONS #2240"
+   }
+  ],
+  [
+   "dev | Rewe | Food -> Not imported",
+   {
+    "n": 9,
+    "ex": "REWE MARKT GMBH"
+   }
+  ],
+  [
+   "dev | Amazon | Other -> Not imported",
+   {
+    "n": 9,
+    "ex": "AMZN MKTP CA*2K4L1"
+   }
+  ],
+  [
+   "dev | Safeway | Food -> Not imported",
+   {
+    "n": 9,
+    "ex": "SAFEWAY #4521"
+   }
+  ],
+  [
+   "holdout | Shell | Transport -> Other",
+   {
+    "n": 8,
+    "ex": "SHELL OIL 57444"
+   }
+  ],
+  [
+   "holdout | Save On Foods | Food -> Income",
+   {
+    "n": 6,
+    "ex": "SAVE-ON-FOODS 962 BURNABY"
+   }
+  ],
+  [
+   "dev | Uber | Transport -> Income",
+   {
+    "n": 6,
+    "ex": "POS UBER *TRIP HELP.UBER.COM"
+   }
+  ],
+  [
+   "dev | McDonalds | Food -> Income",
+   {
+    "n": 6,
+    "ex": "VISA DEBIT PURCHASE MCDONALD'S F1234"
+   }
+  ],
+  [
+   "holdout | Shell | Transport -> Income",
+   {
+    "n": 6,
+    "ex": "CONTACTLESS INTERAC PURCHASE - SHELL C01234 VANCOUVER"
+   }
+  ],
+  [
+   "dev | Uber Eats | Food -> Income",
+   {
+    "n": 6,
+    "ex": "POS UBER EATS"
+   }
+  ],
+  [
+   "dev | Adobe | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "ADOBE *CREATIVE CLD"
+   }
+  ],
+  [
+   "holdout | Apple | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "APPLE.COM/BILL"
+   }
+  ],
+  [
+   "dev | Dropbox | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "DROPBOX"
+   }
+  ],
+  [
+   "dev | Google | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "GOOGLE *Google Storage"
+   }
+  ],
+  [
+   "dev | Microsoft 365 | Subscriptions -> Other",
+   {
+    "n": 6,
+    "ex": "MICROSOFT*365 PERSONAL"
+   }
+  ],
+  [
+   "holdout | ATM | Other -> Not imported",
+   {
+    "n": 6,
+    "ex": "ATM WITHDRAWAL 00123"
+   }
+  ],
+  [
+   "holdout | OpenAI | Subscriptions -> Not imported",
+   {
+    "n": 6,
+    "ex": "OPENAI *CHATGPT SUBSCR"
+   }
+  ],
+  [
+   "dev | Dropbox | Subscriptions -> Not imported",
+   {
+    "n": 6,
+    "ex": "DROPBOX"
+   }
+  ],
+  [
+   "holdout | Shell | Transport -> Not imported",
+   {
+    "n": 6,
+    "ex": "SHELL OIL 57444"
+   }
+  ],
+  [
+   "dev | Lidl | Food -> Not imported",
+   {
+    "n": 6,
+    "ex": "LIDL DIENSTLEISTUNG"
+   }
+  ],
+  [
+   "dev | Netflix | Subscriptions -> Not imported",
+   {
+    "n": 6,
+    "ex": "NETFLIX.COM"
+   }
+  ],
+  [
+   "holdout | Apple | Subscriptions -> Not imported",
+   {
+    "n": 6,
+    "ex": "APPLE.COM/BILL 866-712-7753"
+   }
+  ],
+  [
+   "dev | Greggs | Food -> Other",
+   {
+    "n": 6,
+    "ex": "GREGGS PLC ON 03 Sep"
+   }
+  ],
+  [
+   "dev | Tesco | Food -> Other",
+   {
+    "n": 6,
+    "ex": "TESCO EXPRESS 5512"
+   }
+  ],
+  [
+   "dev | TfL | Transport -> Other",
+   {
+    "n": 6,
+    "ex": "TFL.GOV.UK/CP"
+   }
+  ],
+  [
+   "holdout | Sainsburys | Food -> Other",
+   {
+    "n": 6,
+    "ex": "SAINSBURYS SACAT 0123"
+   }
+  ],
+  [
+   "dev | Pret A Manger | Food -> Other",
+   {
+    "n": 6,
+    "ex": "PRET A MANGER 0231"
+   }
+  ],
+  [
+   "holdout | DoorDash | Food -> Not imported",
+   {
+    "n": 6,
+    "ex": "DOORDASH*TACO SHOP"
+   }
+  ],
+  [
+   "dev | Uber Eats | Food -> Not imported",
+   {
+    "n": 6,
+    "ex": "UBER EATS"
+   }
+  ],
+  [
+   "dev | Starbucks | Food -> Other",
+   {
+    "n": 5,
+    "ex": "SQ *STARBUCKS 0567"
+   }
+  ],
+  [
+   "holdout | Disney Plus | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "DISNEYPLUS 888-905-7888"
+   }
+  ],
+  [
+   "holdout | SkipTheDishes | Food -> Income",
+   {
+    "n": 3,
+    "ex": "SKIPTHEDISHES"
+   }
+  ],
+  [
+   "holdout | Trader Joes | Food -> Income",
+   {
+    "n": 3,
+    "ex": "TRADER JOES 552"
+   }
+  ],
+  [
+   "dev | Microsoft 365 | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - MICROSOFT*365 PERSONAL"
+   }
+  ],
+  [
+   "dev | Mastercard Payment | Credit card -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - MASTERCARD PAYMENT"
+   }
+  ],
+  [
+   "dev | Shoppers Drug Mart | Health -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - SHOPPERS DRUG MART 0222"
+   }
+  ],
+  [
+   "holdout | Loblaws | Food -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - LOBLAW CO 1023 TORONTO ON"
+   }
+  ],
+  [
+   "dev | Amazon Prime | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "PRIME VIDEO*1A2B3"
+   }
+  ],
+  [
+   "dev | Presto | Transport -> Income",
+   {
+    "n": 3,
+    "ex": "VISA DEBIT PURCHASE PRESTO AUTL"
+   }
+  ],
+  [
+   "holdout | Cineplex | Entertainment -> Income",
+   {
+    "n": 3,
+    "ex": "CINEPLEX ENTERTAINMENT"
+   }
+  ],
+  [
+   "dev | Patreon | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "PATREON* MEMBERSHIP"
+   }
+  ],
+  [
+   "dev | Transfer | Other -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - INTERAC E-TRF SENT ALEX"
+   }
+  ],
+  [
+   "dev | Costco | Food -> Income",
+   {
+    "n": 3,
+    "ex": "COSTCO WHSE #0538"
+   }
+  ],
+  [
+   "dev | Amex Payment | Credit card -> Income",
+   {
+    "n": 3,
+    "ex": "AMERICAN EXPRESS PMT"
+   }
+  ],
+  [
+   "dev | Bank Fee | Rent & fees -> Income",
+   {
+    "n": 3,
+    "ex": "VISA DEBIT PURCHASE OVERDRAFT FEE"
+   }
+  ],
+  [
+   "holdout | Crave | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "CRAVETV"
+   }
+  ],
+  [
+   "holdout | Spotify | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "CONTACTLESS INTERAC PURCHASE - SPOTIFY P3A12B"
+   }
+  ],
+  [
+   "dev | Dropbox | Subscriptions -> Income",
+   {
+    "n": 3,
+    "ex": "VISA DEBIT PURCHASE DROPBOX"
+   }
+  ],
+  [
+   "dev | Whole Foods | Food -> Income",
+   {
+    "n": 3,
+    "ex": "WHOLEFDS MKT 10234"
+   }
+  ],
+  [
+   "dev | Esso | Transport -> Income",
+   {
+    "n": 3,
+    "ex": "POS ESSO CIRCLE K 7712"
+   }
+  ],
+  [
+   "dev | No Frills | Food -> Other",
+   {
+    "n": 3,
+    "ex": "NOFRILLS JOES #3112"
+   }
+  ],
+  [
+   "dev | Presto | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "PRESTO FARE/T6NGJ4"
+   }
+  ],
+  [
+   "holdout | Petro-Canada | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "PETRO CANADA #4412"
+   }
+  ],
+  [
+   "holdout | Chipotle | Food -> Other",
+   {
+    "n": 3,
+    "ex": "CHIPOTLE ONLINE"
+   }
+  ],
+  [
+   "dev | The Keg | Food -> Other",
+   {
+    "n": 3,
+    "ex": "KEG STEAKHOUSE 12"
+   }
+  ],
+  [
+   "holdout | Crave | Subscriptions -> Other",
+   {
+    "n": 3,
+    "ex": "CRAVE BELL MEDIA"
+   }
+  ],
+  [
+   "holdout | ParkMobile | Transport -> Utilities",
+   {
+    "n": 3,
+    "ex": "PARKMOBILE 877-727-5457"
+   }
+  ],
+  [
+   "dev | Verizon | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "VZWRLSS*APOCC VISN"
+   }
+  ],
+  [
+   "dev | Blue Bottle | Food -> Other",
+   {
+    "n": 3,
+    "ex": "SQ *BLUE BOTTLE COFF"
+   }
+  ],
+  [
+   "holdout | Subway | Food -> Other",
+   {
+    "n": 3,
+    "ex": "SUBWAY 12345"
+   }
+  ],
+  [
+   "holdout | AMC | Entertainment -> Other",
+   {
+    "n": 3,
+    "ex": "AMC 4512 ONLINE"
+   }
+  ],
+  [
+   "dev | The Pub | Entertainment -> Other",
+   {
+    "n": 3,
+    "ex": "TST* THE ALIBI ROOM BAR"
+   }
+  ],
+  [
+   "dev | Google | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "GOOGLE *Google Storage"
+   }
+  ],
+  [
+   "dev | Miete | Rent & fees -> Not imported",
+   {
+    "n": 3,
+    "ex": "MIETE WOHNUNG KOELN"
+   }
+  ],
+  [
+   "holdout | Stadtwerke | Utilities -> Not imported",
+   {
+    "n": 3,
+    "ex": "STADTWERKE MUENCHEN"
+   }
+  ],
+  [
+   "holdout | Vodafone | Utilities -> Not imported",
+   {
+    "n": 3,
+    "ex": "VODAFONE GMBH"
+   }
+  ],
+  [
+   "dev | Patreon | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "PATREON* MEMBERSHIP"
+   }
+  ],
+  [
+   "dev | Aral | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "ARAL STATION 2233"
+   }
+  ],
+  [
+   "holdout | Kontofuehrung | Rent & fees -> Not imported",
+   {
+    "n": 3,
+    "ex": "KONTOFUEHRUNGSGEBUEHR"
+   }
+  ],
+  [
+   "dev | Steam | Entertainment -> Not imported",
+   {
+    "n": 3,
+    "ex": "STEAM PURCHASE"
+   }
+  ],
+  [
+   "dev | Adobe | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "ADOBE *CREATIVE CLD"
+   }
+  ],
+  [
+   "dev | Allianz | Rent & fees -> Not imported",
+   {
+    "n": 3,
+    "ex": "ALLIANZ VERSICHERUNG"
+   }
+  ],
+  [
+   "dev | dm | Health -> Not imported",
+   {
+    "n": 3,
+    "ex": "DM-DROGERIE 1234"
+   }
+  ],
+  [
+   "holdout | Deutsche Bahn | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "DB VERTRIEB GMBH"
+   }
+  ],
+  [
+   "holdout | Kreditkarte | Credit card -> Not imported",
+   {
+    "n": 3,
+    "ex": "KREDITKARTENABRECHNUNG VISA"
+   }
+  ],
+  [
+   "dev | Aldi | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "ALDI 64012"
+   }
+  ],
+  [
+   "holdout | Rossmann | Health -> Not imported",
+   {
+    "n": 3,
+    "ex": "ROSSMANN 1234"
+   }
+  ],
+  [
+   "holdout | Spotify | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "SPOTIFY P3A12B"
+   }
+  ],
+  [
+   "dev | Microsoft 365 | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "MICROSOFT*365 PERSONAL"
+   }
+  ],
+  [
+   "holdout | PlayStation | Entertainment -> Other",
+   {
+    "n": 3,
+    "ex": "PLAYSTATION NETWORK"
+   }
+  ],
+  [
+   "dev | Boots | Health -> Other",
+   {
+    "n": 3,
+    "ex": "BOOTS UK LTD"
+   }
+  ],
+  [
+   "holdout | EE | Utilities -> Other",
+   {
+    "n": 3,
+    "ex": "EE LIMITED"
+   }
+  ],
+  [
+   "holdout | OpenAI | Subscriptions -> Other",
+   {
+    "n": 3,
+    "ex": "OPENAI *CHATGPT SUBSCR"
+   }
+  ],
+  [
+   "dev | British Gas | Utilities -> Transport",
+   {
+    "n": 3,
+    "ex": "BRITISH GAS DD ON 06 Sep"
+   }
+  ],
+  [
+   "dev | Trainline | Transport -> Other",
+   {
+    "n": 3,
+    "ex": "TRAINLINE.COM ON 10 Sep"
+   }
+  ],
+  [
+   "dev | TfL | Transport -> Entertainment",
+   {
+    "n": 3,
+    "ex": "TFL TRAVEL CH ON 04 Sep"
+   }
+  ],
+  [
+   "dev | Mastercard Payment | Credit card -> Not imported",
+   {
+    "n": 3,
+    "ex": "MASTERCARD PAYMENT"
+   }
+  ],
+  [
+   "holdout | Chevron | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "CHEVRON 98123 SAN JOSE CA"
+   }
+  ],
+  [
+   "dev | The Pub | Entertainment -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/06 SQ *THE IRISH PUB S156924117286 CARD 4417"
+   }
+  ],
+  [
+   "holdout | AMC | Entertainment -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/11 AMC 4512 ONLINE S224022993096 CARD 4417"
+   }
+  ],
+  [
+   "dev | Bank Fee | Rent & fees -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/03 SERVICE CHARGE S215467873075 CARD 4417"
+   }
+  ],
+  [
+   "dev | NYTimes | Subscriptions -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/26 NYT DIGITAL SUB S216023006523 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Petro-Canada | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/28 PETRO CANADA #4412 S473358336021 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Subway | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/02 SUBWAY 00451221 S802452607499 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Chipotle | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "CHIPOTLE 1287"
+   }
+  ],
+  [
+   "dev | Panera | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/16 PANERA BREAD 601 S130910474900 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Visa Payment | Credit card -> Not imported",
+   {
+    "n": 3,
+    "ex": "VISA PAYMENT THANK YOU"
+   }
+  ],
+  [
+   "dev | Home Depot | Other -> Not imported",
+   {
+    "n": 3,
+    "ex": "THE HOME DEPOT #7012"
+   }
+  ],
+  [
+   "dev | The Keg | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/15 KEG STEAKHOUSE 12 S572064731665 CARD 4417"
+   }
+  ],
+  [
+   "dev | Lyft | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/06 LYFT RIDE SAT 2AM S683290758659 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Walgreens | Health -> Not imported",
+   {
+    "n": 3,
+    "ex": "WALGREENS #3321"
+   }
+  ],
+  [
+   "dev | Whole Foods | Food -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/10 WHOLE FOODS MARKET #102 S703464845195 CARD 4417"
+   }
+  ],
+  [
+   "dev | Impark | Transport -> Not imported",
+   {
+    "n": 3,
+    "ex": "IMPARK LOT 120"
+   }
+  ],
+  [
+   "holdout | Planet Fitness | Health -> Not imported",
+   {
+    "n": 3,
+    "ex": "PURCHASE AUTHORIZED ON 09/08 PLANET FITNESS S614029677468 CARD 4417"
+   }
+  ],
+  [
+   "dev | Steam | Entertainment -> Other",
+   {
+    "n": 2,
+    "ex": "STEAM PURCHASE"
+   }
+  ],
+  [
+   "dev | Bowlero | Entertainment -> Other",
+   {
+    "n": 2,
+    "ex": "BOWLERO 202"
+   }
+  ],
+  [
+   "dev | FortisBC | Utilities -> Other",
+   {
+    "n": 2,
+    "ex": "FORTISBC ENERGY"
+   }
+  ],
+  [
+   "holdout | LensCrafters | Health -> Other",
+   {
+    "n": 2,
+    "ex": "LENSCRAFTERS 0077"
+   }
+  ],
+  [
+   "dev | Airbnb | Entertainment -> Not imported",
+   {
+    "n": 2,
+    "ex": "AIRBNB * HMQ4Z2"
+   }
+  ],
+  [
+   "dev | Patreon | Subscriptions -> Other",
+   {
+    "n": 2,
+    "ex": "PATREON ON 06 Sep"
+   }
+  ],
+  [
+   "dev | Bank Fee | Rent & fees -> Other",
+   {
+    "n": 2,
+    "ex": "SERVICE CHARGE ON 01 Sep"
+   }
+  ],
+  [
+   "dev | Marriott | Entertainment -> Not imported",
+   {
+    "n": 2,
+    "ex": "PURCHASE AUTHORIZED ON 09/12 MARRIOTT VANCOUVER S129963016416 CARD 4417"
+   }
+  ],
+  [
+   "holdout | Amtrak | Transport -> Not imported",
+   {
+    "n": 2,
+    "ex": "PURCHASE AUTHORIZED ON 09/03 AMTRAK .COM 2290 S746086675510 CARD 4417"
+   }
+  ],
+  [
+   "holdout | LensCrafters | Health -> Income",
+   {
+    "n": 1,
+    "ex": "POS LENSCRAFTERS #77"
+   }
+  ],
+  [
+   "dev | Home Depot | Other -> Income",
+   {
+    "n": 1,
+    "ex": "POS THE HOME DEPOT #7012"
+   }
+  ],
+  [
+   "dev | Etsy | Other -> Income",
+   {
+    "n": 1,
+    "ex": "ETSY.COM - SHOPNAME"
+   }
+  ],
+  [
+   "holdout | PetSmart | Other -> Income",
+   {
+    "n": 1,
+    "ex": "POS PETSMART INC 1123"
+   }
+  ],
+  [
+   "holdout | Planet Fitness | Health -> Rent & fees",
+   {
+    "n": 1,
+    "ex": "PF CLUB FEES"
+   }
+  ],
+  [
+   "dev | Amazon | Other -> Income",
+   {
+    "n": 1,
+    "ex": "AMAZON.CA REFUND 1234"
+   }
+  ],
+  [
+   "dev | FortisBC | Utilities -> Transport",
+   {
+    "n": 1,
+    "ex": "FORTIS BC NATURAL GAS"
+   }
+  ],
+  [
+   "holdout | Cineplex | Entertainment -> Other",
+   {
+    "n": 1,
+    "ex": "CINEPLEX #1234 QPS"
+   }
+  ],
+  [
+   "dev | Expedia | Entertainment -> Not imported",
+   {
+    "n": 1,
+    "ex": "EXPEDIA 72398123"
+   }
+  ],
+  [
+   "holdout | PlayStation | Entertainment -> Not imported",
+   {
+    "n": 1,
+    "ex": "SONY PLAYSTATION"
+   }
+  ],
+  [
+   "dev | Airbnb | Entertainment -> Other",
+   {
+    "n": 1,
+    "ex": "AIRBNB * HMQ4Z2"
+   }
+  ],
+  [
+   "dev | Jiffy Lube | Transport -> Not imported",
+   {
+    "n": 1,
+    "ex": "JIFFY LUBE #1234"
+   }
+  ],
+  [
+   "holdout | IKEA | Other -> Not imported",
+   {
+    "n": 1,
+    "ex": "IKEA 0123 RICHMOND"
+   }
+  ],
+  [
+   "holdout | Best Buy | Other -> Not imported",
+   {
+    "n": 1,
+    "ex": "PURCHASE AUTHORIZED ON 09/07 BEST BUY #962 S418073272658 CARD 4417"
+   }
+  ],
+  [
+   "holdout | eBay | Other -> Not imported",
+   {
+    "n": 1,
+    "ex": "PURCHASE AUTHORIZED ON 09/27 EBAY O*12-34567 S749105836404 CARD 4417"
+   }
+  ]
+ ]
+}

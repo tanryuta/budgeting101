@@ -1,0 +1,62 @@
+{
+ "A_northshore_chequing.csv": {
+  "transactions": 121,
+  "net_spending_by_month": {
+   "2026-09": 2279.48,
+   "2026-10": 2365.57,
+   "2026-11": 2400.76
+  },
+  "preamble_lines": 4,
+  "duplicates": 4,
+  "junk_rows": 1,
+  "format": "comma, MM/DD/YYYY, signed amount with $ and thousands separators, balance column, CRLF"
+ },
+ "B_maple_credit_card.csv": {
+  "transactions": 94,
+  "net_spending_by_month": {
+   "2026-09": 1016.02,
+   "2026-10": 977.87,
+   "2026-11": 927.91
+  },
+  "preamble_lines": 0,
+  "duplicates": 0,
+  "junk_rows": 0,
+  "format": "comma, YYYY-MM-DD, separate Debit and Credit columns, bank category column, card payment as credit"
+ },
+ "C_rheinland_giro.csv": {
+  "transactions": 126,
+  "net_spending_by_month": {
+   "2026-09": 3062.44,
+   "2026-10": 2621.33,
+   "2026-11": 2684.42
+  },
+  "preamble_lines": 4,
+  "duplicates": 0,
+  "junk_rows": 2,
+  "format": "semicolon, DD.MM.YYYY, decimal comma, dot thousands separator, euro sign, German headers, payee and purpose columns, balance trailer"
+ },
+ "D_thames_current.csv": {
+  "transactions": 138,
+  "net_spending_by_month": {
+   "2026-09": 2576.86,
+   "2026-10": 2906.72,
+   "2026-11": 2584.65
+  },
+  "preamble_lines": 0,
+  "duplicates": 0,
+  "junk_rows": 0,
+  "format": "comma, DD/MM/YYYY, Paid out and Paid in columns, pound sign, type codes, card dates in description"
+ },
+ "E_pacific_savings.tsv": {
+  "transactions": 120,
+  "net_spending_by_month": {
+   "2026-09": 2981.73,
+   "2026-10": 2662.12,
+   "2026-11": 2709.18
+  },
+  "preamble_lines": 0,
+  "duplicates": 3,
+  "junk_rows": 4,
+  "format": "tab, \"Sep 05, 2026\" dates, positive amounts with DEBIT/CREDIT type column, processor descriptions, page break with repeated header, total trailer"
+ }
+}
