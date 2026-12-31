@@ -2409,6 +2409,7 @@
       tripSum = trips.reduce(function (a, b) {
         return a + b;
       }, 0);
+    showClosingBalanceLink();
     var base = series(inc, exp, fc.gi, fc.ge, n, fc.bal, trips),
       alt = series(inc, exp * (1 - cut / 100), fc.gi, fc.ge, n, fc.bal, trips);
     var W = 640,
@@ -2550,6 +2551,31 @@
       })
       .join('');
   }
+  // The forecast starts at the end of the picked month. Once an opening balance is set on the
+  // Cash flow tab, offer that month's closing balance as the start, so the two tabs agree.
+  function showClosingBalanceLink() {
+    var link = document.getElementById('fcLink'),
+      row = FL.open
+        ? cashFlow(data.months, FL.open, catOf, FL.fixed).filter(function (r) {
+            return r.id === state.id;
+          })[0]
+        : null;
+    link.hidden = !row || Math.round(row.close) === Math.round(fc.bal);
+    if (link.hidden) return;
+    link.innerHTML =
+      'The Cash flow tab shows ' +
+      esc(state.name) +
+      ' closing at <b>' +
+      m2(Math.round(row.close)) +
+      '</b>. <button type="button" class="tab-x" id="fcUseClose" data-v="' +
+      Math.round(row.close) +
+      '">Start from that balance</button>';
+  }
+  document.getElementById('fcLink').addEventListener('click', function (e) {
+    if (e.target.id !== 'fcUseClose') return;
+    document.getElementById('fc-bal').value = e.target.getAttribute('data-v');
+    forecast();
+  });
   var fcView = null;
   function fcAt(id, k, v) {
     document.getElementById(id).setAttribute(k, v);
@@ -2955,6 +2981,7 @@
     } else return;
     save();
     renderFlow();
+    forecast(); // the forecast offers this tab's closing balance as its start
   });
   document.getElementById('flowBody').addEventListener('click', function (e) {
     if (e.target.id !== 'flow-fill') return;

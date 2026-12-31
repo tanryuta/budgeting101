@@ -90,9 +90,9 @@
       <label>Starting balance ($)<input id="fc-bal" type="number" step="1"></label>
       <label>Income growth (%/yr)<input id="fc-gi" type="number" step="0.1"></label>
       <label>Expense growth (%/yr)<input id="fc-ge" type="number" step="0.1"></label>
-      
       <label>What-if: cut expenses (%)<input id="fc-cut" type="number" min="0" max="100" step="1"></label>
     </div>
+    <p class="note" id="fcLink" hidden></p>
     <div id="fcStatus" class="status"></div>
     <svg id="fcSvg" viewBox="0 0 640 260" role="img" aria-label="Projected balance over time"></svg>
     <p class="legend">Solid line: projected balance. Dashed green line: what-if scenario. A red dot marks the first month the balance goes negative. Growth rates compound monthly. Blue bars along the bottom mark months with a planned trip, whose full cost is subtracted that month. Hover over the chart to see the projected balance for each month.</p>
