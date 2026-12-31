@@ -3768,7 +3768,8 @@
       setTimeout(function () {
         URL.revokeObjectURL(url);
       }, 1000);
-      sqlSay('Saved ' + SQL_EXPORT_FILE + ': ' + summary + b.notes);
+      // Some embedded previews block downloads without an error, so say what to do if no file appears.
+      sqlSay('Downloading ' + SQL_EXPORT_FILE + ': ' + summary + 'If no file appears, use Copy CSV. ' + b.notes);
     } catch (err) {
       sqlSay('This page can’t save files, so use Copy CSV and save it as ' + SQL_EXPORT_FILE + '. ' + b.notes);
     }
