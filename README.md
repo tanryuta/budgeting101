@@ -230,3 +230,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 - **v3:** Cash-flow statement, budget vs actual, flow diagram, runway, trips and the flight price check.
 - **v2:** Messier bank exports, a written cleaning log, and accuracy measured on a labelled test set (11.7% → 99.0%).
 - **v1:** The budget wheel, month-to-month comparison and a first CSV import whose accuracy hadn't been measured.
+
+## Mobile app and API
+
+An iPhone-style app ([`mobile/`](mobile/README.md)) with accounts and a PostgreSQL-backed API ([`server/`](server/README.md)). The web app above still works on its own, with no server.
