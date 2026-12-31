@@ -11,7 +11,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - **Measured categorization:** 99.0% of 572 labelled transactions get the right category, and 97.0% on merchants held out from tuning. The test statements are synthetic, so expect lower on real data; see [how it was measured](docs/csv-import.md#measured-accuracy-version-2).
 - **Finance laid out like a statement:** opening and closing balances that carry across months, fixed vs variable costs, budget vs actual with signed variance, savings rate and emergency-fund runway.
 - **Your data stays yours:** saved only in your browser, with a backup you can copy out and restore, checked before it replaces anything.
-- **57 automated tests** (55 in Node, 2 in Python) that run against the code as shipped.
+- **58 automated tests** (56 in Node, 2 in Python) that run against the code as shipped.
 
 ## Contents
 
@@ -64,6 +64,7 @@ Your projected balance at the end of each of the next 12 months, if the picked m
 - Yearly income and expense growth rates, applied a twelfth at a time.
 - A what-if line with expenses cut by a percentage you choose.
 - Planned trips are taken out in their departure month, and a red dot marks the first month the balance would go negative.
+- The same projection is listed month by month in a table under the chart.
 - Once an opening balance is set on the Cash flow tab, the forecast offers to start from that tab's closing balance, so both tabs tell the same story.
 
 Every formula is written out in [The finance behind each tab](docs/finance.md).
@@ -131,7 +132,7 @@ python3 tools/build_data.py     # puts the data into index.html
 ```
 index.html          Page markup and the embedded data (test set, fares, airports)
 css/app.css         Styles, in numbered sections that follow the page
-js/finance.js       Pure finance maths: cash flow, runway, budget vs actual, flow diagram, trips, fares
+js/finance.js       Pure finance maths: cash flow, runway, budget vs actual, flow diagram, trips, forecast, fares
 js/app.js           Everything on the page, in numbered sections (saved data, wheel, month bar,
                     categories, comparison, CSV import, accuracy check, forecast, cash flow, trips, backup)
 js/backup.js        Checks a pasted backup before it replaces the saved budget
@@ -163,7 +164,7 @@ APP_FILE=path/to/index.html node --test        # test a different copy of the ap
 ```
 
 - `tests/csv-import.test.js` (30 tests): parsing, the cleaning decisions, categorization, and a regression guard that fails if accuracy on the labelled test set drops below 95% overall or 90% on holdout merchants.
-- `tests/finance.test.js` (15): the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, trips in the forecast, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
+- `tests/finance.test.js` (16): the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
 - `tests/tabs.test.js` (5): the tab markup, keyboard behaviour, and which tab opens first.
 - `tests/backup.test.js` (5): which backups are accepted, which are refused and why.
 - `tools/test_fetch_fares.py` (2): the fare download's transforms, offline.

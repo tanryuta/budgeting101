@@ -1,6 +1,6 @@
 # The finance behind each tab
 
-This page explains every number Budgeting 101 shows, in plain words first and then as the exact rule the code follows. The maths for the Cash flow and Trips tabs lives in [`js/finance.js`](../js/finance.js) as pure functions with tests in [`tests/finance.test.js`](../tests/finance.test.js). The month-to-month comparison and the forecast are in [`js/app.js`](../js/app.js), sections 7 and 11.
+This page explains every number Budgeting 101 shows, in plain words first and then as the exact rule the code follows. The maths for the Cash flow and Trips tabs lives in [`js/finance.js`](../js/finance.js) as pure functions with tests in [`tests/finance.test.js`](../tests/finance.test.js). The month-to-month comparison is drawn in [`js/app.js`](../js/app.js), section 7.
 
 All amounts are in one currency and are entered as monthly figures. Results are rounded to the cent; percentages on screen are rounded for display only.
 
@@ -106,7 +106,7 @@ Compares a quoted fare with what passengers typically paid on that route and giv
 
 ## 12-month forecast tab
 
-Projects your balance at the end of each of the next 12 months, starting with the month after the one you picked.
+Projects your balance at the end of each of the next 12 months, starting with the month after the one you picked (`series`).
 
 For month *k* (1 to 12):
 
@@ -121,6 +121,7 @@ balance(k) = balance(k − 1)
 - **Growth rates** are yearly rates applied a twelfth at a time, which compounds to exactly the yearly rate after 12 months.
 - **What-if** reruns the projection with every expense cut by the percentage you set. Trip costs are not cut.
 - **Red dot:** the first month the projected balance goes below zero.
+- **Table:** the same projection month by month, with money in, money out, trips and both balances, under the chart.
 - **Summary figures:** monthly net now, savings rate, balance after 12 months, balance with the what-if cut, planned trips in the next 12 months, and the largest expense as a share of income.
 
 The forecast is a straight-line projection of one month. It does not know about one-off bills, irregular income, interest or tax, so read it as "if this month repeats", not as a prediction.

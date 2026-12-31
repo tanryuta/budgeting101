@@ -97,6 +97,10 @@
     <svg id="fcSvg" viewBox="0 0 640 260" role="img" aria-label="Projected balance over time"></svg>
     <p class="legend">Solid line: projected balance. Dashed green line: what-if scenario. A red dot marks the first month the balance goes negative. Growth rates compound monthly. Blue bars along the bottom mark months with a planned trip, whose full cost is subtracted that month. Hover over the chart to see the projected balance for each month.</p>
     <div class="totals" id="fcStats"></div>
+    <details class="implog">
+      <summary>Forecast as a table</summary>
+      <div class="scroll" id="fcTable"></div>
+    </details>
   </section>
 
   <!-- Backup, shown under every tab. Wired up in js/app.js, section 14; checked by readBackup() in js/backup.js. -->

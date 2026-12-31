@@ -6,7 +6,7 @@
  * owns one part of the page; render() at section 3 redraws them all after any change.
  * Text from the user or from an imported file goes through esc() before it is put into HTML.
  */
-/* global readBackup, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
+/* global readBackup, series, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
 (function () {
   // ---------------------------------------------------------------------------
   // 1. Saved data
@@ -2375,14 +2375,6 @@
   function m2(n) {
     return (n < 0 ? '-' : '') + money(Math.abs(n));
   }
-  function series(inc, exp, gi, ge, n, b, x) {
-    var o = [];
-    for (var k = 1; k <= n; k++) {
-      b += inc * Math.pow(1 + gi / 100, k / 12) - exp * Math.pow(1 + ge / 100, k / 12) - (x ? x[k - 1] : 0);
-      o.push(b);
-    }
-    return o;
-  }
   function shortLbl(ym) {
     var p = ym.split('-');
     return new Date(+p[0], +p[1] - 1, 1).toLocaleString(undefined, { month: 'short', year: '2-digit' });
@@ -2550,6 +2542,32 @@
         return '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
       })
       .join('');
+    // The same projection month by month, for exact figures and for readers who can't use the chart.
+    document.getElementById('fcTable').innerHTML =
+      '<table class="cmp"><tr><th>Month</th><th>Money in</th><th>Money out</th><th>Trips</th><th>Balance</th><th>With ' +
+      cut +
+      '% cut</th></tr>' +
+      yms
+        .map(function (ym, i) {
+          var k = i + 1;
+          return (
+            '<tr><td>' +
+            ymLabel(ym) +
+            '</td><td>' +
+            money(Math.round(inc * Math.pow(1 + fc.gi / 100, k / 12))) +
+            '</td><td>' +
+            money(Math.round(exp * Math.pow(1 + fc.ge / 100, k / 12))) +
+            '</td><td>' +
+            (trips[i] ? money(Math.round(trips[i])) : '—') +
+            '</td><td>' +
+            m2(Math.round(base[i])) +
+            '</td><td>' +
+            m2(Math.round(alt[i])) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</table>';
   }
   // The forecast starts at the end of the picked month. Once an opening balance is set on the
   // Cash flow tab, offer that month's closing balance as the start, so the two tabs agree.

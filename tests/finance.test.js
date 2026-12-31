@@ -254,6 +254,15 @@ test('fareVerdict: compares with the typical fare and the booking window', () =>
   assert.equal(fareVerdict(0, true, ref, 40, false), null);
 });
 
+test('series: forecast balances grow a twelfth of the yearly rate each month and take out one-off costs', () => {
+  const { series } = load();
+  const flat = plain(series(3000, 2000, 0, 0, 3, 500));
+  assert.deepEqual(flat, [1500, 2500, 3500]); // no growth: +1,000 a month from 500
+  const grown = series(1200, 0, 12, 0, 12, 0);
+  assert.ok(Math.abs(grown[11] - grown[10] - 1200 * 1.12) < 1e-9); // month 12 income is exactly one year of growth
+  assert.deepEqual(plain(series(1000, 1000, 0, 0, 3, 0, [0, 400, 0])), [0, -400, -400]); // trip in month 2
+});
+
 test('priceLog: newest, lowest and change since the first check', () => {
   const { priceLog } = load();
   const l = plain(

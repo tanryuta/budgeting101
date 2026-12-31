@@ -350,4 +350,14 @@ function priceLog(q) {
     l = s[s.length - 1];
   return { first: f, last: l, lowest: lo, change: l.p - f.p, n: s.length };
 }
+// Forecast: end-of-month balances for n months, starting from balance b. Income and expenses grow at
+// yearly rates gi and ge (percent), applied a twelfth at a time; x[k-1] is a one-off outflow in month k (trips).
+function series(inc, exp, gi, ge, n, b, x) {
+  var o = [];
+  for (var k = 1; k <= n; k++) {
+    b += inc * Math.pow(1 + gi / 100, k / 12) - exp * Math.pow(1 + ge / 100, k / 12) - (x ? x[k - 1] : 0);
+    o.push(b);
+  }
+  return o;
+}
 /* finance-logic:end */
