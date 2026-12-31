@@ -1,12 +1,12 @@
 /*
- * Budgeting 101: everything the page does, except the pure finance maths in js/finance.js
+ * Budgeting 101: everything the page does, except the pure logic in js/finance.js and js/backup.js
  * (loaded first) and the section tabs in js/tabs.js (loaded last).
  *
  * The page is plain HTML strings rendered from one saved object. Each numbered section below
  * owns one part of the page; render() at section 3 redraws them all after any change.
  * Text from the user or from an imported file goes through esc() before it is put into HTML.
  */
-/* global cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
+/* global readBackup, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
 (function () {
   // ---------------------------------------------------------------------------
   // 1. Saved data
@@ -3449,5 +3449,74 @@
       renderTrips();
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // 14. Backup and restore
+  // The backup is the saved object as JSON. Restoring checks it with readBackup() (js/backup.js),
+  // asks for a second press, saves it and reloads, so every section starts from the restored data.
+  // ---------------------------------------------------------------------------
+  var backupText = document.getElementById('backupText'),
+    backupMsg = document.getElementById('backupMsg'),
+    restoreBtn = document.getElementById('backupRestore'),
+    pendingRestore = null;
+  function backupSay(text) {
+    backupMsg.textContent = text;
+    backupMsg.hidden = !text;
+  }
+  function resetRestore() {
+    pendingRestore = null;
+    restoreBtn.classList.remove('confirm');
+    restoreBtn.textContent = 'Restore pasted backup';
+  }
+  function showBackup() {
+    backupText.value = JSON.stringify(data);
+    resetRestore();
+  }
+  document.getElementById('backup').addEventListener('toggle', function (e) {
+    if (e.target.open) showBackup();
+  });
+  document.getElementById('backupCopy').addEventListener('click', function () {
+    showBackup();
+    backupText.select();
+    var fallback = 'Copying is not allowed here. The backup is selected, so you can copy it yourself.';
+    try {
+      navigator.clipboard.writeText(backupText.value).then(
+        function () {
+          backupSay('Backup copied. Paste it into a note or file you keep.');
+        },
+        function () {
+          backupSay(fallback);
+        }
+      );
+    } catch (e) {
+      backupSay(fallback);
+    }
+  });
+  backupText.addEventListener('input', function () {
+    resetRestore();
+    backupSay('');
+  });
+  restoreBtn.addEventListener('click', function () {
+    if (pendingRestore) {
+      try {
+        localStorage.setItem('budgetWheel', JSON.stringify(pendingRestore));
+      } catch (e) {
+        backupSay('This browser would not save the backup, so nothing was changed.');
+        return;
+      }
+      location.reload();
+      return;
+    }
+    var r = readBackup(backupText.value);
+    if (!r.ok) {
+      backupSay(r.error);
+      return;
+    }
+    pendingRestore = r.data;
+    restoreBtn.classList.add('confirm');
+    restoreBtn.textContent = 'Replace everything with this backup?';
+    backupSay('The backup holds ' + r.summary + '. Press again to replace what is saved in this browser.');
+  });
+
   render();
 })();

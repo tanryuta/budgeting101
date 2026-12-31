@@ -7,6 +7,7 @@
  *   3. Shared pieces                    8. Cash flow tab
  *   4. Section tabs                     9. Trips tab
  *   5. Month bar                       10. 12-month forecast tab
+ *                                      11. Backup
  */
 
 /* 1. Theme colours. The viewer can force a theme with data-theme on <html>. */
@@ -918,6 +919,32 @@ form .cat-sel {
 }
 #fcSvg .trip {
   fill: #3b7f9e;
+}
+
+/* 11. Backup */
+.backup {
+  margin-top: 22px;
+}
+.backup summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.backup textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  font:
+    0.85rem/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  resize: vertical;
 }
 
 @media (prefers-reduced-motion: reduce) {
