@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeOutbox, type Change } from '../src/data/outbox';
 import { addMonths, toCents } from '../src/logic/format';
+import { budgetPace, monthProgress } from '../src/logic/pace';
+import { suggest } from '../src/logic/suggest';
 import { pctForAmount } from '../src/logic/whatif';
 
 function memory() {
@@ -46,4 +48,26 @@ test('amounts and months', () => {
   assert.equal(pctForAmount(1650, 1500)!.toFixed(2), '10.00');
   assert.equal(pctForAmount(100, 0), null);
   assert.equal((9.77 * (1 + pctForAmount(1637.45, 9.77)! / 100)).toFixed(2), '1637.45');
+});
+
+test('a suggested category follows a renamed built-in category', () => {
+  const cats = ['Groceries', 'Transport', 'Other'];
+  assert.equal(suggest('SAFEWAY #123', cats), 'Other');
+  assert.equal(suggest('SAFEWAY #123', cats, { Food: 'Groceries' }), 'Groceries');
+  assert.equal(suggest('weekly groceries', cats), 'Groceries');
+});
+
+test('budget pace projects variable spending only, and only once there is enough of the month', () => {
+  const base = { budgetCents: 40000, daysInMonth: 30, fixed: false };
+  assert.deepEqual(budgetPace({ ...base, spentCents: 12000, day: 10 }), { projectedCents: 36000, over: false });
+  assert.deepEqual(budgetPace({ ...base, spentCents: 16000, day: 10 }), { projectedCents: 48000, over: true });
+  assert.equal(budgetPace({ ...base, spentCents: 16000, day: 3 }), null, 'too early');
+  assert.equal(budgetPace({ ...base, spentCents: 16000, day: 10, fixed: true }), null, 'rent is paid once');
+  assert.equal(budgetPace({ ...base, spentCents: 45000, day: 10 }), null, 'already over');
+  assert.equal(budgetPace({ ...base, spentCents: 1000, day: 30 }), null, 'month is over');
+});
+
+test('month progress is only given for the current month', () => {
+  assert.deepEqual(monthProgress('2026-02', new Date(2026, 1, 10)), { day: 10, daysInMonth: 28 });
+  assert.equal(monthProgress('2026-01', new Date(2026, 1, 10)), null);
 });

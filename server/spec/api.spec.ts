@@ -3,13 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { buildApp } from '../src/app.ts';
-import { connect, migrate } from '../src/db.ts';
+import { connect, migrate, withTransaction } from '../src/db.ts';
+import { pendingMigrations } from '../src/migrations.ts';
+import { FIXED_BY_DEFAULT } from '../src/routes/settings.ts';
 
 const db = connect(process.env.TEST_DATABASE_URL ?? 'postgresql://localhost/budgeting_test');
 const app = buildApp(db, { authLimit: 1000 });
 
 before(async () => {
-  await db.query('DROP TABLE IF EXISTS card_receipts, settings, trips, budgets, monthly_totals, transactions, sessions, users');
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await migrate(db);
 });
 after(async () => {
@@ -37,6 +39,18 @@ async function rollupMatches() {
     UNION ALL (SELECT * FROM monthly_totals EXCEPT SELECT * FROM truth)`);
   assert.equal(diff.rowCount, 0);
 }
+
+test('health checks answer without a session', async () => {
+  assert.deepEqual((await app.inject({ url: '/health' })).json(), { ok: true });
+  assert.deepEqual((await app.inject({ url: '/ready' })).json(), { ok: true, database: 'up' });
+});
+
+test('migrations run once: starting again changes nothing', async () => {
+  assert.deepEqual(await migrate(db), []);
+  assert.deepEqual(await pendingMigrations(db), []);
+  const names = (await db.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map((r) => r.name);
+  assert.ok(names.includes('0001_initial.sql'));
+});
 
 test('requests without a session are refused', async () => {
   assert.equal((await app.inject({ url: '/v1/transactions' })).statusCode, 401);
@@ -116,7 +130,10 @@ test('deleting an account removes everything it owned', async () => {
   await call('PUT', '/v1/budgets/Food', { cents: 5000 });
   const count = async () => (await db.query('SELECT (SELECT count(*) FROM users) u, (SELECT count(*) FROM monthly_totals) m')).rows[0];
   const earlier = await count();
-  assert.equal((await call('DELETE', '/v1/me')).statusCode, 204);
+  assert.equal((await call('DELETE', '/v1/me')).statusCode, 400, 'no password');
+  assert.equal((await call('DELETE', '/v1/me', { password: 'wrong-password' })).statusCode, 403);
+  assert.equal((await count()).u, earlier.u);
+  assert.equal((await call('DELETE', '/v1/me', { password: 'long-password-1' })).statusCode, 204);
   assert.equal((await count()).u, earlier.u - 1);
   assert.equal((await count()).m, earlier.m - 1);
   await rollupMatches();
@@ -211,4 +228,167 @@ test('SQL export has the web columns, a running balance and no transfers', async
   assert.equal(lines[1], '2026-03-01,SAFEWAY STORE,-50.00,950.00,Food');
   assert.equal(lines.length, 1 + 5);
   assert.ok(lines.at(-1)!.endsWith(',455.00,Credit card'));
+});
+
+test('imports are rate limited per session, with a message the app can show', async () => {
+  const limited = buildApp(db, { authLimit: 1000, importLimit: 2 });
+  const email = `${randomUUID()}@example.com`;
+  const token = (await limited.inject({ method: 'POST', url: '/v1/auth/register', payload: { email, password: 'long-password-1' } })).json().token;
+  const send = () =>
+    limited.inject({ method: 'POST', url: '/v1/import', payload: { csv: CHEQUING, preview: true }, headers: { authorization: `Bearer ${token}` } });
+  assert.deepEqual([(await send()).statusCode, (await send()).statusCode], [200, 200]);
+  const third = await send();
+  assert.equal(third.statusCode, 429);
+  assert.match(third.json().error, /^Too many imports in a row\. Try again in \d+ seconds\.$/);
+  await limited.close();
+});
+
+test('a damaged page link is refused with a clear message', async () => {
+  const { call } = await user();
+  const r = await call('GET', '/v1/transactions?cursor=bm90LWEtY3Vyc29y');
+  assert.deepEqual([r.statusCode, r.json().error], [400, 'That page link is not valid']);
+});
+
+test('regular payments are found from saved transactions, and only the owner sees them', async () => {
+  const [a, b] = [await user(), await user()];
+  for (const date of ['2026-01-15', '2026-02-15', '2026-03-15'])
+    await a.call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date, cents: 1699, description: 'NETFLIX.COM', category: 'Subscriptions' }));
+  await a.call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date: '2026-03-02' }));
+  const mine = (await a.call('GET', '/v1/recurring?today=2026-03-20')).json();
+  assert.deepEqual(mine.items.map((r: any) => [r.name, r.cadence, r.nextDate]), [['Netflix', 'monthly', '2026-04-15']]);
+  assert.equal(mine.monthlyCents, 1699);
+  assert.deepEqual((await b.call('GET', '/v1/recurring?today=2026-03-20')).json().items, []);
+  assert.equal((await a.call('GET', '/v1/recurring?today=March')).statusCode, 400);
+});
+
+test('changing the password needs the current one, and signs out other devices only', async () => {
+  const { email, call } = await user();
+  const login = async (password: string) =>
+    app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password } });
+  const other = (await login('long-password-1')).json().token;
+  const otherCall = (url: string) => app.inject({ url, headers: { authorization: `Bearer ${other}` } });
+
+  const wrong = await call('PUT', '/v1/me/password', { current: 'not-my-password', next: 'brand-new-password' });
+  assert.deepEqual([wrong.statusCode, wrong.json().error], [403, 'Your password is not right']);
+  assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'short' })).statusCode, 400);
+
+  assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'brand-new-password' })).statusCode, 204);
+  assert.equal((await call('GET', '/v1/settings')).statusCode, 200, 'this device stays signed in');
+  assert.equal((await otherCall('/v1/settings')).statusCode, 401, 'the other device is signed out');
+  assert.equal((await login('long-password-1')).statusCode, 401);
+  assert.equal((await login('brand-new-password')).statusCode, 200);
+});
+
+test('signing out other devices keeps this one', async () => {
+  const { email, call } = await user();
+  for (let i = 0; i < 2; i++)
+    await app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password: 'long-password-1' } });
+  assert.deepEqual((await call('POST', '/v1/auth/logout-others')).json(), { signedOut: 2 });
+  assert.equal((await call('GET', '/v1/settings')).statusCode, 200);
+});
+
+test('sessions renew while used, but not past a year from sign-in', async () => {
+  const { email, call } = await user();
+  const { sessions } = (await call('GET', '/v1/sessions')).json();
+  assert.deepEqual(sessions.map((s: any) => s.current), [true]);
+  const mine = `user_id = (SELECT id FROM users WHERE email = '${email}')`;
+  const daysLeft = async () =>
+    Number((await db.query(`SELECT extract(epoch FROM expires_at - now()) / 86400 AS d FROM sessions WHERE ${mine}`)).rows[0].d);
+
+  // Last used two hours ago, one day left: the next request renews it to 30 days.
+  await db.query(`UPDATE sessions SET last_seen_at = now() - interval '2 hours', expires_at = now() + interval '1 day' WHERE ${mine}`);
+  await call('GET', '/v1/settings');
+  assert.ok((await daysLeft()) > 29.9);
+
+  // Signed in 360 days ago: renewing stops at the one-year mark, 5 days from now.
+  await db.query(`UPDATE sessions SET created_at = now() - interval '360 days', last_seen_at = now() - interval '2 hours' WHERE ${mine}`);
+  await call('GET', '/v1/settings');
+  assert.ok(Math.abs((await daysLeft()) - 5) < 0.01);
+});
+
+test('every response carries a request id, and a failure names it', async () => {
+  const mine = await app.inject({ url: '/health', headers: { 'x-request-id': 'phone-1234-abcd' } });
+  assert.equal(mine.headers['x-request-id'], 'phone-1234-abcd');
+  const junk = await app.inject({ url: '/health', headers: { 'x-request-id': 'not an id!' } });
+  assert.match(String(junk.headers['x-request-id']), /^[0-9a-f-]{36}$/);
+
+  // A server that cannot reach its database: not ready, and errors are generic but traceable.
+  const broken = connect('postgresql://postgres:test@localhost:1/nowhere');
+  const down = buildApp(broken);
+  assert.equal((await down.inject({ url: '/ready' })).statusCode, 503);
+  const failed = await down.inject({ url: '/v1/settings', headers: { authorization: 'Bearer x' } });
+  assert.equal(failed.statusCode, 500);
+  assert.deepEqual(failed.json(), { error: 'Something went wrong', requestId: failed.headers['x-request-id'] });
+  await down.close();
+  await broken.end();
+});
+
+test('renaming a category moves its transactions, budget and fixed choice, and imports follow', async () => {
+  const { call } = await user();
+  await call('PUT', `/v1/transactions/${randomUUID()}`, tx());
+  await call('PUT', '/v1/budgets/Food', { cents: 40000 });
+  await call('PATCH', '/v1/settings', { fixed: { Food: false } });
+
+  assert.equal((await call('PATCH', '/v1/categories/Food', { name: 'Groceries' })).statusCode, 204);
+  const settings = (await call('GET', '/v1/settings')).json();
+  assert.ok(settings.categories.includes('Groceries') && !settings.categories.includes('Food'));
+  assert.deepEqual([settings.fixed, settings.aliases], [{ Groceries: false }, { Food: 'Groceries' }]);
+
+  // Rent stays a fixed cost after a rename, though it was only fixed by default.
+  await call('PATCH', '/v1/categories/Rent%20%26%20fees', { name: 'Rent' });
+  assert.equal((await call('GET', '/v1/settings')).json().fixed.Rent, true);
+  const march = (await call('GET', '/v1/summary?month=2026-03')).json();
+  assert.deepEqual(march.categories.map((c: any) => c.category), ['Groceries']);
+  assert.deepEqual(march.budgets, [{ category: 'Groceries', cents: 40000 }]);
+  await rollupMatches();
+
+  // The built-in grocery rules still apply to the renamed category.
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  assert.equal((await call('GET', '/v1/transactions?q=SAFEWAY')).json().items[0].category, 'Groceries');
+
+  // Renaming back removes the alias; bad renames are refused.
+  await call('PATCH', '/v1/categories/Groceries', { name: 'Food' });
+  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, { 'Rent & fees': 'Rent' });
+  assert.equal((await call('PATCH', '/v1/categories/Food', { name: 'transport' })).statusCode, 409);
+  assert.equal((await call('PATCH', '/v1/categories/Other', { name: 'Misc' })).statusCode, 400);
+  assert.equal((await call('PATCH', '/v1/categories/Nope', { name: 'Misc' })).statusCode, 404);
+  await rollupMatches();
+});
+
+test('two categories added at the same moment are both kept', async () => {
+  const { call } = await user();
+  const names = ['Pets', 'Gifts', 'Kids', 'Books', 'Garden'];
+  await Promise.all(names.map((name) => call('POST', '/v1/categories', { name })));
+  const { categories } = (await call('GET', '/v1/settings')).json();
+  for (const name of names) assert.ok(categories.includes(name), name);
+  assert.equal(categories.at(-1), 'Other');
+});
+
+test("renaming a category you made to a built-in name gives that name its import rules", async () => {
+  const { call } = await user();
+  await call('DELETE', '/v1/categories/Food');
+  await call('POST', '/v1/categories', { name: 'Pets' });
+  await call('PATCH', '/v1/categories/Pets', { name: 'Food' });
+  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, {});
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  assert.equal((await call('GET', '/v1/transactions?q=SAFEWAY')).json().items[0].category, 'Food');
+});
+
+test('the default fixed categories match the web app', () => {
+  const finance = readFileSync(new URL('../../js/finance.js', import.meta.url), 'utf8');
+  const list = /var FIXED_DEFAULT = (\[[^\]]*\]);/.exec(finance)![1];
+  assert.deepEqual(JSON.parse(list.replace(/'/g, '"')), FIXED_BY_DEFAULT);
+});
+
+test('a change that fails part way saves nothing', async () => {
+  const { email } = await user();
+  const id = (await db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id;
+  await assert.rejects(
+    withTransaction(db, async (tx) => {
+      await tx.query("INSERT INTO budgets VALUES ($1, 'Food', 100)", [id]);
+      throw new Error('stop here');
+    }),
+    /stop here/,
+  );
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM budgets WHERE user_id = $1', [id])).rows[0].n, 0);
 });

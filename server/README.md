@@ -7,10 +7,41 @@ TypeScript (Fastify) and PostgreSQL 14 or newer. Money is stored in integer cent
     createdb budgeting
     cp .env.example .env        # edit DATABASE_URL if needed
     npm install
-    npm run dev                 # creates the tables and listens on :8000
+    npm run dev                 # brings the database up to date and listens on :8000
 
 Tests use a separate database, which they wipe: `createdb budgeting_test && npm test`
-(set `TEST_DATABASE_URL` if PostgreSQL needs a user or password).
+(set `TEST_DATABASE_URL` if PostgreSQL needs a user or password). `npm run typecheck` checks the types.
+
+### Settings
+
+Read from environment variables (or `.env`) and checked at start-up by `src/config.ts`. A bad value stops the
+server with a message that names it.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://localhost/budgeting` | PostgreSQL address |
+| `PORT`, `HOST` | `8000`, `0.0.0.0` | Where to listen |
+| `WEB_ORIGINS` | none | Browser origins allowed to call the API, comma separated. The phone app needs none. |
+| `TRUST_PROXY` | `false` | `true`, or the proxy addresses, when behind a load balancer, so rate limits see real addresses |
+| `LOG_LEVEL` | `info` | `debug` for more, `silent` for none |
+
+## Code
+
+| File | Contents |
+|---|---|
+| `src/main.ts` | Start-up: settings, migrations, listening, and a clean stop on SIGTERM |
+| `src/app.ts` | Wires the routes together, with the shared error format, sign-in check and request ids |
+| `src/routes/` | One file per group of endpoints: auth, transactions, reports, settings, imports, trips, backup, health |
+| `src/migrations/` | Numbered schema changes, each run once (see below) |
+| `src/db.ts` | Connection pool and `withTransaction` |
+| `src/cards.ts` | Matching card payments to card statements |
+| `src/recurring.ts` | Finding regular payments ([how](../docs/regular-payments.md)) |
+| `src/logic.ts` | Runs the web app's CSV cleaning code unchanged, so both apps read statements the same way |
+| `src/statements.ts` | Reads statements on worker threads, so a big import does not hold up other requests |
+| `src/auth.ts`, `settings.ts`, `shapes.ts`, `errors.ts`, `config.ts` | Passwords and sessions, per-user settings, input shapes, error type, start-up settings |
+
+Every endpoint, with its body, answer and errors: [docs/api.md](../docs/api.md). A test checks that the
+reference lists exactly the endpoints in the code.
 
 ## Staying fast with a lot of data
 
@@ -39,24 +70,43 @@ different absolute numbers elsewhere. Reproduce with `createdb budgeting_bench &
 
 The trade-off: every write also updates a total, and that row is locked until the write commits.
 
-## Endpoints
+## Keeping data correct
 
-| Method and path | Purpose |
-|---|---|
-| `POST /v1/auth/register`, `/login`, `/logout` | Sessions (30 days) |
-| `DELETE /v1/me` | Delete the account and its data |
-| `GET /v1/summary?month=YYYY-MM` | Totals by category, previous month, budgets |
-| `GET /v1/months?last=12` | Income and spending by month |
-| `GET /v1/transactions?limit&cursor&category&month&q` | One page, newest first |
-| `PUT` / `DELETE /v1/transactions/:id` | Save or remove |
-| `PUT /v1/budgets/:category` | Set a limit (0 removes it) |
-| `POST /v1/import` | Bank CSV, with `preview` and category overrides |
-| `GET` / `PATCH /v1/settings` | Categories, fixed or variable, opening balance, emergency fund |
-| `POST` / `DELETE /v1/categories` | Add or remove a category |
-| `GET /v1/rollup?month=YYYY-MM` | Monthly totals for cash flow, and that month's income by source |
-| `GET /v1/trips`, `PUT` / `DELETE /v1/trips/:id` | Trip budgets and price logs |
-| `GET /v1/backup`, `POST /v1/restore` | Whole account as JSON; restore is all or nothing |
-| `GET /v1/export.csv` | Columns for the budgeting101-sql project |
+- **One transaction per change that touches several tables.** Saving a transaction and re-checking card
+  matches, importing a statement, renaming or removing a category, changing a password and restoring a backup
+  each run inside `withTransaction`: all of it is saved, or none of it.
+- **No lost updates to the category list.** Adding, renaming and removing a category lock the user's settings
+  row until the change is saved (`lockSettings`). A test sends five additions at once; without the lock it
+  loses some.
+- **Versioned migrations.** Each file in `src/migrations` runs once, in order, and is recorded in
+  `schema_migrations`. An advisory lock means two servers starting together do not both run one. `0001` is
+  the original schema, written to create only what is missing, so a database from before migrations upgrades
+  in place. To change the schema, add a new numbered file; never edit a released one.
+- **Totals that always match.** A test compares `monthly_totals` with a fresh `GROUP BY` after every kind of
+  change, renames and imports included.
+
+## Sessions and passwords
+
+- Passwords are hashed with scrypt and a random salt. Only a SHA-256 hash of each session token is stored.
+- A session ends after 30 days without use, and never lasts past a year. Using it renews it, at most once an
+  hour, so most requests only read.
+- Changing the password needs the current one and signs out every other device. Deleting the account needs
+  the password too. A wrong password answers 403, not 401, so the app does not sign out over a typo.
+- `POST /v1/auth/logout-others` signs out every other device, and `GET /v1/sessions` lists them.
+- Registration, login, password change and deletion are limited to 10 attempts a minute per address, and
+  statement imports to 20 a minute per session.
+
+## Running it for real
+
+- Statements are read on two worker threads (`src/statements.ts`). Reading a 1.3 MB file takes about half a
+  second of CPU; on the request thread every other request would wait that long. A test checks the server
+  keeps answering during such a read. Each read is still limited to 5 seconds.
+- `/health` answers while the process is up and `/ready` while the database is reachable too, for a load
+  balancer or uptime monitor.
+- On SIGTERM the server stops taking requests, finishes the ones in progress (up to 10 seconds), then closes
+  its database connections.
+- Every response has an `X-Request-Id`, which is also in each log line for that request and in the body of a
+  500, so a report of an error can be matched to the log.
 
 ## Card payments
 
@@ -66,8 +116,7 @@ the same amount within five days (`src/cards.ts`), in whichever order the files 
 
 ## Before putting it on the internet
 
-- Serve it over HTTPS only, and set Fastify's `trustProxy` for your host so rate limits see real addresses.
+- Serve it over HTTPS only, and set `TRUST_PROXY` for your host so rate limits see real addresses.
 - Add email verification and password reset. There is neither yet.
-- Replace the start-up schema script with versioned migrations before changing a table that holds data.
-- CSV parsing runs on the request thread (5 second limit). Move it to a worker if imports become common, and rate limit `/v1/import`.
+- Rate limits are kept in each server's memory. With more than one server, move them to a shared store such as Redis.
 - Set up database backups.

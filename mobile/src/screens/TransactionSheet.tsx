@@ -21,9 +21,9 @@ export default function TransactionSheet({ tx, onClose }: { tx?: Tx; onClose: (c
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [transfer, setTransfer] = useState(tx?.transfer ?? false);
-  const { categories } = useSettings();
+  const { categories, aliases } = useSettings();
   // Until the user picks one, the category follows the description, using the web app's rules.
-  const category = kind === 'income' ? 'Income' : picked && picked !== 'Income' ? picked : suggest(description, categories);
+  const category = kind === 'income' ? 'Income' : picked && picked !== 'Income' ? picked : suggest(description, categories, aliases);
 
   async function save() {
     const cents = toCents(amount);

@@ -3,9 +3,13 @@ import { Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { request } from '../data/api';
 import { useLoad } from '../data/useLoad';
+import { useSettings } from '../data/useSettings';
+import { isFixed } from '../logic/finance';
+import { budgetPace, monthProgress } from '../logic/pace';
 import { addMonths, money, monthName, thisMonth, toCents } from '../logic/format';
 import { Button, Card, CategoryIcon, Field, IconButton, Message, Row, Screen, Sheet } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import RegularPayments from './RegularPayments';
 import TransactionSheet from './TransactionSheet';
 
 type Summary = {
@@ -34,6 +38,8 @@ export default function SummaryScreen() {
   const [limit, setLimit] = useState('');
   const [error, setError] = useState('');
   const view = useLoad<Summary>(`/v1/summary?month=${month}`);
+  const { fixed } = useSettings();
+  const progress = monthProgress(month, new Date());
 
   const rows = view.data?.categories ?? [];
   const budgets = new Map((view.data?.budgets ?? []).map((b) => [b.category, b.cents]));
@@ -87,6 +93,7 @@ export default function SummaryScreen() {
         <Card title="Spending by category" note="Tap a category to set a monthly budget.">
           {spending.map((r, i) => {
             const budget = budgets.get(r.category);
+            const pace = budget && progress ? budgetPace({ spentCents: r.cents, budgetCents: budget, fixed: isFixed(r.category, fixed), ...progress }) : null;
             const diff = r.previous > 0 ? Math.round(((r.cents - r.previous) / r.previous) * 100) : null;
             return (
               <Row key={r.category} first={i === 0} icon={<CategoryIcon name={r.category} />} title={r.category}
@@ -98,11 +105,17 @@ export default function SummaryScreen() {
                     <View style={{ height: 4, borderRadius: 2, width: `${Math.min(100, Math.max(0, (r.cents / budget) * 100))}%`, backgroundColor: r.cents > budget ? c.red : c.blue }} />
                   </View>
                 ) : null}
+                {pace && (
+                  <Text style={{ fontSize: 13, marginTop: 4, color: pace.over ? c.orange : c.sub }}>
+                    {pace.over ? `On pace for ${money(pace.projectedCents, false)}, over budget` : `On pace for ${money(pace.projectedCents, false)}`}
+                  </Text>
+                )}
               </Row>
             );
           })}
         </Card>
       )}
+      <RegularPayments />
       {view.data && !rows.length && <Message text="Nothing this month yet. Add a transaction, or import a bank statement from Settings." />}
       {adding && <TransactionSheet onClose={(changed) => { setAdding(false); if (changed) view.reload(); }} />}
       {budgetFor && (

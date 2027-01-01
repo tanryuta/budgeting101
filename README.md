@@ -29,7 +29,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - [Known limitations](#known-limitations)
 - [Version history](#version-history)
 
-Detailed docs: [The finance behind each tab](docs/finance.md) · [CSV import and cleaning](docs/csv-import.md) · [Flight price check](docs/flight-prices.md)
+Detailed docs: [The finance behind each tab](docs/finance.md) · [CSV import and cleaning](docs/csv-import.md) · [Flight price check](docs/flight-prices.md) · [API reference](docs/api.md) · [Regular payments](docs/regular-payments.md) · [The iPhone app's glass look](docs/glass-design.md)
 
 ## The four tabs
 
@@ -225,6 +225,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 
 ## Version history
 
+- **v6:** The iPhone app gets a frosted-glass look with tested text contrast, regular payments, budget pace, category renaming, password change and signing out other devices. The API is split into route modules, with versioned migrations, one database transaction per multi-step change, settings checked at start-up, health checks, renewing sessions and request ids.
 - **v5:** Likely range and backtest on the 12-month forecast, what-if sliders for income, rent and other spending, Export to SQL for the budgeting101-sql project, and six example months for a new budget.
 - **v4:** Budget, Cash flow, Trips and 12-month forecast tabs; code split into `css/` and `js/` files and formatted; the forecast can start from the Cash flow closing balance; backup and restore; dropdowns no longer hide long category names; new docs.
 - **v3:** Cash-flow statement, budget vs actual, flow diagram, runway, trips and the flight price check.
@@ -234,3 +235,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 ## Mobile app and API
 
 An iPhone-style app ([`mobile/`](mobile/README.md)) with accounts and a PostgreSQL-backed API ([`server/`](server/README.md)). The web app above still works on its own, with no server.
+
+- **App (React Native, Expo):** the same budget, cash flow, forecast and trips, plus regular payments found from repeating charges and where this month's spending is heading against each budget. Frosted-glass panels over a soft backdrop, with every text colour tested for WCAG AA contrast on the glass, and solid panels when Reduce Transparency is on ([design notes](docs/glass-design.md)).
+- **API (TypeScript, Fastify, PostgreSQL):** one file per group of endpoints, inputs checked with zod, money in integer cents, numbered migrations, and one database transaction for every change that touches several tables. Monthly totals are kept by triggers so screens stay fast with a million rows ([measured](server/README.md#measured)). Every endpoint is described in the [API reference](docs/api.md), and a test keeps the reference and the code in step.
+- **Tests:** the API's tests run against a real PostgreSQL database in CI, including a check that the monthly totals always equal a fresh `GROUP BY`.

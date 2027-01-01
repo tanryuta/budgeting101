@@ -52,3 +52,7 @@ jobs:
           node-version: 22
       - run: npm ci && npm run typecheck && npm test
         working-directory: mobile
+      # Bundling the web build catches a missing or mistyped import that type checks alone can miss.
+      - name: The app bundles
+        run: npx expo export --platform web --output-dir "$RUNNER_TEMP/web"
+        working-directory: mobile

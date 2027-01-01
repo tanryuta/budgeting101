@@ -1,3 +1,5 @@
+-- The first schema. It was run at every start-up before migrations existed, so it only creates what is
+-- missing: on a database made by that older server it changes nothing and is simply recorded as done.
 -- Money is stored in integer cents. Every table is keyed by user_id first, so one user's queries
 -- never scan another's rows.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

@@ -86,3 +86,5 @@ export function readStatement(csv: string, categories?: string[]) {
     }),
   };
 }
+
+export type Statement = ReturnType<typeof readStatement>;

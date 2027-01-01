@@ -9,6 +9,7 @@ import { share } from '../ui/share';
 import { money, monthName } from '../logic/format';
 import { confirm } from '../ui/confirm';
 import { Button, Card, CategoryIcon, Chips, Field, Message, Row, Screen, Sheet } from '../ui/kit';
+import { useTheme } from '../ui/theme';
 
 type Merchant = { merchant: string; category: string; kind: string; count: number; cents: number };
 type Preview = { found: number; skipped: number; duplicates: number; transfers: number; merchants: Merchant[] };
@@ -23,7 +24,13 @@ export default function SettingsScreen({ email }: { email: string }) {
   const [error, setError] = useState('');
   const [managing, setManaging] = useState(false);
   const [newCategory, setNewCategory] = useState('');
+  // The category opened in the Categories sheet, and the name typed for it.
+  const [picked, setPicked] = useState<{ name: string; draft: string }>();
   const { categories, reload } = useSettings();
+  const c = useTheme();
+  const [passwords, setPasswords] = useState<{ current: string; next: string }>();
+  // The password typed to confirm deleting the account, while that sheet is open.
+  const [deleting, setDeleting] = useState<string>();
 
   async function attempt(job: () => Promise<void>) {
     setBusy(true);
@@ -67,10 +74,21 @@ export default function SettingsScreen({ email }: { email: string }) {
       setNewCategory('');
       await reload();
     });
+  const renameCategory = () =>
+    attempt(async () => {
+      if (!picked || !picked.draft.trim() || picked.draft.trim() === picked.name) return setPicked(undefined);
+      // Queued edits still name the old category, so they go first. If any can't be sent, the rename waits too.
+      if (await outbox.flush()) throw new Error('Some changes have not been sent yet. Try again when you are online.');
+      await request('PATCH', `/v1/categories/${encodeURIComponent(picked.name)}`, { name: picked.draft.trim() });
+      setPicked(undefined);
+      await clearCache(); // saved screens still show the old name
+      await reload();
+    });
   const removeCategory = (name: string) =>
     confirm(`Remove ${name}?`, 'Its transactions move to Other and its budget is deleted.', 'Remove', () =>
       attempt(async () => {
         await request('DELETE', `/v1/categories/${encodeURIComponent(name)}`);
+        setPicked(undefined);
         await reload();
       }));
 
@@ -114,10 +132,23 @@ export default function SettingsScreen({ email }: { email: string }) {
     else leave();
   };
 
+  const changePassword = () =>
+    attempt(async () => {
+      await request('PUT', '/v1/me/password', passwords);
+      setPasswords(undefined);
+      setMessage('Password changed. Other devices have been signed out.');
+    });
+  const signOutOthers = () =>
+    confirm('Sign out other devices?', 'Any other phone or browser signed in to this account will need to sign in again.', 'Sign Out', () =>
+      attempt(async () => {
+        const { signedOut } = await request<{ signedOut: number }>('POST', '/v1/auth/logout-others');
+        setMessage(signedOut ? `Signed out of ${signedOut} other device(s).` : 'No other devices were signed in.');
+      }));
+
   const remove = () =>
     confirm('Delete account?', 'This permanently deletes your transactions and budgets from the server.', 'Delete', () =>
       attempt(async () => {
-        await request('DELETE', '/v1/me');
+        await request('DELETE', '/v1/me', { password: deleting });
         await clearCache();
         await forget();
       }));
@@ -136,24 +167,60 @@ export default function SettingsScreen({ email }: { email: string }) {
         <Row title="Export for SQL…" onPress={exportSql} />
       </Card>
       <Message text={message} />
-      <Message text={preview || managing ? undefined : error} tone="red" />
+      <Message text={preview || managing || passwords || deleting !== undefined ? undefined : error} tone="red" />
       <Card title="Account">
         <Row first title="Signed in as" detail={email} />
+        <Row title="Change Password…" onPress={() => { setError(''); setPasswords({ current: '', next: '' }); }} />
+        <Row title="Sign Out Other Devices" onPress={signOutOthers} />
         <Row title="Sign Out" onPress={signOut} />
       </Card>
       <Card>
-        <Row first title="Delete Account" color="#D70015" onPress={remove} />
+        <Row first title="Delete Account…" color={c.red} onPress={() => { setError(''); setDeleting(''); }} />
       </Card>
+      {deleting !== undefined && (
+        <Sheet title="Delete Account" onClose={() => setDeleting(undefined)}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            <Field label="Password" value={deleting} onChangeText={setDeleting} secureTextEntry autoComplete="current-password"
+              textContentType="password" autoFocus onSubmitEditing={remove} />
+            <Button title="Delete Account" kind="destructive" onPress={remove} busy={busy} />
+            <Message text={error || 'Your password is needed, so nobody else can delete your data from an unlocked phone.'} tone={error ? 'red' : 'sub'} />
+          </View>
+        </Sheet>
+      )}
+      {passwords && (
+        <Sheet title="Change Password" onClose={() => setPasswords(undefined)}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            <Field label="Current password" value={passwords.current} onChangeText={(current) => setPasswords({ ...passwords, current })}
+              secureTextEntry autoComplete="current-password" textContentType="password" autoFocus />
+            <Field label="New password (10 or more characters)" value={passwords.next} onChangeText={(next) => setPasswords({ ...passwords, next })}
+              secureTextEntry autoComplete="new-password" textContentType="newPassword" onSubmitEditing={changePassword} />
+            <Button title="Change Password" onPress={changePassword} busy={busy} />
+            <Message text={error} tone="red" />
+          </View>
+        </Sheet>
+      )}
       {managing && (
-        <Sheet title="Categories" onClose={() => setManaging(false)}>
+        <Sheet title="Categories" onClose={() => { setManaging(false); setPicked(undefined); }}>
           <View style={{ paddingHorizontal: 16, gap: 10 }}>
             <Field label="New category, e.g. Pets" value={newCategory} onChangeText={setNewCategory} maxLength={24} onSubmitEditing={addCategory} />
             <Button title="Add Category" onPress={addCategory} busy={busy} />
             <Message text={error} tone="red" />
           </View>
-          <Card note="Tap a category to remove it. Other always stays.">
+          <Card note="Tap a category to rename or remove it. Renaming moves its transactions and budget with it. Other always stays.">
             {categories.map((name, i) => (
-              <Row key={name} first={i === 0} icon={<CategoryIcon name={name} />} title={name} onPress={name === 'Other' ? undefined : () => removeCategory(name)} />
+              <Row key={name} first={i === 0} icon={<CategoryIcon name={name} />} title={name}
+                onPress={name === 'Other' ? undefined : () => { setError(''); setPicked(picked?.name === name ? undefined : { name, draft: name }); }}>
+                {picked?.name === name && (
+                  <View style={{ gap: 8, paddingTop: 10 }}>
+                    <Field label={`New name for ${name}`} value={picked.draft} onChangeText={(draft) => setPicked({ name, draft })}
+                      maxLength={24} autoFocus onSubmitEditing={renameCategory} />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}><Button title="Rename" onPress={renameCategory} busy={busy} /></View>
+                      <View style={{ flex: 1 }}><Button title="Remove" kind="destructive" onPress={() => removeCategory(name)} /></View>
+                    </View>
+                  </View>
+                )}
+              </Row>
             ))}
           </Card>
         </Sheet>
