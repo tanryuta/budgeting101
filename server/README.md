@@ -37,6 +37,7 @@ server with a message that names it.
 | `src/cards.ts` | Matching card payments to card statements |
 | `src/recurring.ts` | Finding regular payments ([how](../docs/regular-payments.md)) |
 | `src/logic.ts` | Runs the web app's CSV cleaning code unchanged, so both apps read statements the same way |
+| `src/statements.ts` | Reads statements on worker threads, so a big import does not hold up other requests |
 | `src/auth.ts`, `settings.ts`, `shapes.ts`, `errors.ts`, `config.ts` | Passwords and sessions, per-user settings, input shapes, error type, start-up settings |
 
 Every endpoint, with its body, answer and errors: [docs/api.md](../docs/api.md). A test checks that the
@@ -97,6 +98,9 @@ The trade-off: every write also updates a total, and that row is locked until th
 
 ## Running it for real
 
+- Statements are read on two worker threads (`src/statements.ts`). Reading a 1.3 MB file takes about half a
+  second of CPU; on the request thread every other request would wait that long. A test checks the server
+  keeps answering during such a read. Each read is still limited to 5 seconds.
 - `/health` answers while the process is up and `/ready` while the database is reachable too, for a load
   balancer or uptime monitor.
 - On SIGTERM the server stops taking requests, finishes the ones in progress (up to 10 seconds), then closes
@@ -115,5 +119,4 @@ the same amount within five days (`src/cards.ts`), in whichever order the files 
 - Serve it over HTTPS only, and set `TRUST_PROXY` for your host so rate limits see real addresses.
 - Add email verification and password reset. There is neither yet.
 - Rate limits are kept in each server's memory. With more than one server, move them to a shared store such as Redis.
-- CSV parsing runs on the request thread (5 second limit, 20 imports a minute per session). Move it to a worker thread if imports become common.
 - Set up database backups.

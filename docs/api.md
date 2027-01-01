@@ -184,8 +184,8 @@ app's own cleaning code (see [csv-import.md](csv-import.md)), up to 1.5 MB.
   `unmatched` and `latestMonth`.
 
 Importing the same file again adds nothing. The rows, the card receipts and the matching are saved in one
-transaction. 422 if the file has no transactions. Limited to 20 imports a minute per session, because reading
-a file keeps the server busy for up to 5 seconds.
+transaction. 422 if the file has no transactions, or if reading it takes more than 5 seconds. Files are read on
+worker threads so other requests are not held up, and each session can import 20 files a minute.
 
 ## Trips
 

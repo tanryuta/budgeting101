@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { matchCards, unmatchedPayments } from '../cards.ts';
 import { withTransaction } from '../db.ts';
 import { HttpError } from '../errors.ts';
-import { readStatement } from '../logic.ts';
 import { importCategories, readSettings } from '../settings.ts';
+import { statementReader } from '../statements.ts';
 import { category } from '../shapes.ts';
 import type { RouteContext } from './context.ts';
 
@@ -20,8 +20,12 @@ const body = z.object({
 });
 
 export function importRoutes(app: FastifyInstance, { db, auth }: RouteContext, opts: { importLimit?: number }) {
+  // Files are read on worker threads, so a big import does not hold up everyone else's requests.
+  const reader = statementReader();
+  app.addHook('onClose', () => reader.close());
+
   app.register(async (api) => {
-    // Reading a CSV keeps the server busy for up to 5 seconds, so each session gets a few a minute.
+    // Reading a CSV can take a worker up to 5 seconds, so each session gets a limited number a minute.
     await api.register(rateLimit, {
       max: opts.importLimit ?? 20,
       timeWindow: '1 minute',
@@ -33,7 +37,7 @@ export function importRoutes(app: FastifyInstance, { db, auth }: RouteContext, o
     api.post('/v1/import', auth, async (req) => {
       const b = body.parse(req.body);
       const cats = importCategories(await readSettings(db, req.userId));
-      const read = readStatement(b.csv, cats.names);
+      const read = await reader.read(b.csv, cats.names);
       if (!read.rows.length && !read.receipts.length) throw new HttpError(422, 'No transactions found in that file');
       const rows = read.rows.map((r) => ({
         ...r,
