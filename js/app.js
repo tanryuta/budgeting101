@@ -3980,7 +3980,7 @@
     restoreBtn.textContent = 'Restore pasted backup';
   }
   function showBackup() {
-    backupText.value = JSON.stringify(data);
+    backupText.value = makeBackup(data);
     resetRestore();
   }
   document.getElementById('backup').addEventListener('toggle', function (e) {
@@ -4026,7 +4026,17 @@
     pendingRestore = r.data;
     restoreBtn.classList.add('confirm');
     restoreBtn.textContent = 'Replace everything with this backup?';
-    backupSay('The backup holds ' + r.summary + '. Press again to replace what is saved in this browser.');
+    backupSay(
+      'The backup holds ' +
+        r.summary +
+        '. ' +
+        (r.check === 'match'
+          ? 'Its check code matches, so it is exactly as Budgeting 101 made it. '
+          : r.check === 'changed'
+            ? 'Its check code does not match, so it has been changed since Budgeting 101 made it, by an edit or while being copied. If you edited it on purpose, that is fine; otherwise compare its amounts with what you expect first. '
+            : '') +
+        'Press again to replace what is saved in this browser.'
+    );
   });
 
   // ---------------------------------------------------------------------------
