@@ -1,0 +1,35 @@
+steady     Steady habits, normal month-to-month swing
+creep      One spending category creeping up 3% of its level a month
+drift      Levels wandering (each month starts from the last, a random walk)
+rent rise  Rent up 12% partway through the known months
+one-offs   Steady, plus a 15% chance each month of a $300 to $1,500 one-off purchase
+
+6 known months, 500 households per situation. Typical miss of total spending ($/month):
+                1 month ahead             3 months ahead            12 months ahead           80% range held
+  situation      same  mean   ols tuned     same  mean   ols tuned     same  mean   ols tuned    12 mo out: ols, tuned
+  steady        135   105   130   106      126   100   155   103      126    99   314   109    80%, 77%
+  creep         127   104   125   104      122   102   155   104      164   157   315   158    83%, 63%
+  drift         144   125   146   127      153   139   190   142      196   190   399   196    74%, 60%
+  rent rise     137   132   143   130      132   120   222   120      136   119   686   127    48%, 86%
+  one-offs      356   271   337   262      343   269   415   270      342   266   741   266    81%, 84%
+  Chosen candidate (share of households):
+    steady      flat at the average 93%, trend line, shrunk 5%, same as last month 3%
+    creep       flat at the average 93%, trend line, shrunk 4%, same as last month 3%
+    drift       flat at the average 88%, same as last month 6%, trend line, shrunk 6%, full trend line 0%
+    rent rise   flat at the average 80%, same as last month 11%, trend line, shrunk 9%
+    one-offs    flat at the average 84%, same as last month 13%, trend line, shrunk 3%
+
+12 known months, 500 households per situation. Typical miss of total spending ($/month):
+                1 month ahead             3 months ahead            12 months ahead           80% range held
+  situation      same  mean   ols tuned     same  mean   ols tuned     same  mean   ols tuned    12 mo out: ols, tuned
+  steady        133    98   108    99      124    94   107    95      131    93   153    95    82%, 80%
+  creep         126   112   112   111      139   128   123   124      167   180   174   169    77%, 55%
+  drift         140   137   130   129      152   151   159   150      187   198   274   204    64%, 54%
+  rent rise     134   126   117   112      131   121   141   110      129   117   323   134    47%, 77%
+  one-offs      325   255   292   253      332   253   330   251      325   258   438   265    85%, 86%
+  Chosen candidate (share of households):
+    steady      flat at the average 97%, trend line, shrunk 3%
+    creep       flat at the average 89%, trend line, shrunk 11%, same as last month 0%
+    drift       flat at the average 75%, trend line, shrunk 23%, same as last month 2%
+    rent rise   trend line, shrunk 56%, flat at the average 44%, same as last month 1%
+    one-offs    flat at the average 90%, trend line, shrunk 7%, same as last month 3%

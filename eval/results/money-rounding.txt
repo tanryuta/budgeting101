@@ -1,0 +1,5 @@
+100000 zero-based budgets (3 to 12 expenses of $0.01 to $2,000, seed 302)
+  float sum above income (would show "Over by $0"):  18.4%
+  float sum below income (a hair left over):         18.3%
+  float sum exactly equal:                           63.3%
+  with whole-cent sums (sumAmts): 100.0% exactly equal, by construction and by tests/money.test.js

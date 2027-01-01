@@ -2,7 +2,7 @@
 
 This page explains every number Budgeting 101 shows, in plain words first and then as the exact rule the code follows. The maths for the Cash flow, Trips and 12-month forecast tabs lives in [`js/finance.js`](../js/finance.js) as pure functions with tests in [`tests/finance.test.js`](../tests/finance.test.js). The month-to-month comparison is drawn in [`js/app.js`](../js/app.js), section 7.
 
-All amounts are in one currency and are entered as monthly figures. Results are rounded to the cent; percentages on screen are rounded for display only.
+All amounts are in one currency and are entered as monthly figures. Results are rounded to the cent; percentages on screen are rounded for display only. Totals are added up in whole cents (`toCents`, `sumAmts`), not as dollar fractions, so a month whose spending equals its income nets to exactly $0; adding dollars in binary floating point got that comparison wrong in about 18% of random cases ([decision 1](decisions.md#1-money-is-added-in-whole-cents)).
 
 ## The month you pick
 

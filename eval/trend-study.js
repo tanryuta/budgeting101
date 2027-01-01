@@ -140,18 +140,13 @@ function study(known, n) {
 function show(known, res) {
   console.log(`\n${known} known months, ${N} households per situation. Typical miss of total spending ($/month):`);
   console.log(
-    '  situation    ' +
-      H.map((a) => `${a} mo ahead: same  mean   ols tuned`.padEnd(34)).join('') +
-      '80% range held at 12 mo (ols, tuned)'
+    '                ' + H.map((a) => `${a} month${a > 1 ? 's' : ''} ahead`.padEnd(26)).join('') + '80% range held'
   );
+  console.log('  situation     ' + H.map(() => ' same  mean   ols tuned    ').join('') + '12 mo out: ols, tuned');
   Object.entries(res).forEach(([sit, o]) => {
     const cell = (a) => ['same', 'mean', 'ols', 'tuned'].map((m) => String(o.mae[m + '@' + a]).padStart(5)).join(' ');
     console.log(
-      '  ' +
-        sit.padEnd(12) +
-        ' ' +
-        H.map((a) => ('            ' + cell(a)).padEnd(34)).join('') +
-        `${o.coverage12.ols}%, ${o.coverage12.tuned}%`
+      '  ' + sit.padEnd(12) + H.map((a) => cell(a) + '    ').join('') + `${o.coverage12.ols}%, ${o.coverage12.tuned}%`
     );
   });
   console.log('  Chosen candidate (share of households):');
