@@ -4,11 +4,10 @@
  * Anything else becomes a 500 with a generic message, and the details go to the log only.
  */
 export class HttpError extends Error {
-  constructor(
-    readonly statusCode: number,
-    message: string
-  ) {
+  readonly statusCode: number;
+  constructor(statusCode: number, message: string) {
     super(message);
+    this.statusCode = statusCode;
   }
 }
 

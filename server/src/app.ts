@@ -23,6 +23,10 @@ declare module 'fastify' {
   interface FastifyRequest {
     userId: number;
   }
+  interface FastifyInstance {
+    /** Every endpoint as "METHOD /path". A test checks that docs/api.md describes each one. */
+    endpoints: string[];
+  }
 }
 
 export type AppOptions = {
@@ -49,6 +53,11 @@ export function buildApp(db: Db, opts: AppOptions = {}) {
       const sent = req.headers['x-request-id'];
       return typeof sent === 'string' && /^[\w-]{8,64}$/.test(sent) ? sent : randomUUID();
     },
+  });
+  app.decorate('endpoints', [] as string[]);
+  app.addHook('onRoute', (route) => {
+    for (const method of [route.method].flat())
+      if (method !== 'HEAD' && method !== 'OPTIONS') app.endpoints.push(`${method} ${route.url}`);
   });
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-request-id', req.id);
