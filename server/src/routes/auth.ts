@@ -60,6 +60,16 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
     });
   });
 
+  /** Devices signed in to this account, newest use first. Tokens are never shown, only when each was used. */
+  app.get('/v1/sessions', auth, async (req) => {
+    const found = await db.query(
+      `SELECT token_hash = $2 AS current, created_at AS "signedInAt", last_seen_at AS "lastSeenAt"
+       FROM sessions WHERE user_id = $1 AND expires_at > now() ORDER BY last_seen_at DESC`,
+      [req.userId, tokenHash(bearer(req.headers.authorization))],
+    );
+    return { sessions: found.rows };
+  });
+
   /** Signs out every other device, for a lost phone. Answers how many were signed out. */
   app.post('/v1/auth/logout-others', auth, async (req) => ({
     signedOut: await signOutOthers(db, req.userId, req.headers.authorization),

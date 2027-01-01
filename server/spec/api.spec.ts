@@ -282,3 +282,39 @@ test('signing out other devices keeps this one', async () => {
   assert.deepEqual((await call('POST', '/v1/auth/logout-others')).json(), { signedOut: 2 });
   assert.equal((await call('GET', '/v1/settings')).statusCode, 200);
 });
+
+test('sessions renew while used, but not past a year from sign-in', async () => {
+  const { email, call } = await user();
+  const { sessions } = (await call('GET', '/v1/sessions')).json();
+  assert.deepEqual(sessions.map((s: any) => s.current), [true]);
+  const mine = `user_id = (SELECT id FROM users WHERE email = '${email}')`;
+  const daysLeft = async () =>
+    Number((await db.query(`SELECT extract(epoch FROM expires_at - now()) / 86400 AS d FROM sessions WHERE ${mine}`)).rows[0].d);
+
+  // Last used two hours ago, one day left: the next request renews it to 30 days.
+  await db.query(`UPDATE sessions SET last_seen_at = now() - interval '2 hours', expires_at = now() + interval '1 day' WHERE ${mine}`);
+  await call('GET', '/v1/settings');
+  assert.ok((await daysLeft()) > 29.9);
+
+  // Signed in 360 days ago: renewing stops at the one-year mark, 5 days from now.
+  await db.query(`UPDATE sessions SET created_at = now() - interval '360 days', last_seen_at = now() - interval '2 hours' WHERE ${mine}`);
+  await call('GET', '/v1/settings');
+  assert.ok(Math.abs((await daysLeft()) - 5) < 0.01);
+});
+
+test('every response carries a request id, and a failure names it', async () => {
+  const mine = await app.inject({ url: '/health', headers: { 'x-request-id': 'phone-1234-abcd' } });
+  assert.equal(mine.headers['x-request-id'], 'phone-1234-abcd');
+  const junk = await app.inject({ url: '/health', headers: { 'x-request-id': 'not an id!' } });
+  assert.match(String(junk.headers['x-request-id']), /^[0-9a-f-]{36}$/);
+
+  // A server that cannot reach its database: not ready, and errors are generic but traceable.
+  const broken = connect('postgresql://postgres:test@localhost:1/nowhere');
+  const down = buildApp(broken);
+  assert.equal((await down.inject({ url: '/ready' })).statusCode, 503);
+  const failed = await down.inject({ url: '/v1/settings', headers: { authorization: 'Bearer x' } });
+  assert.equal(failed.statusCode, 500);
+  assert.deepEqual(failed.json(), { error: 'Something went wrong', requestId: failed.headers['x-request-id'] });
+  await down.close();
+  await broken.end();
+});

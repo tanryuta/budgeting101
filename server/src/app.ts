@@ -4,8 +4,9 @@
  */
 import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
-import { tokenHash } from './auth.ts';
+import { sessionUser } from './auth.ts';
 import type { Db } from './db.ts';
 import { notSignedIn } from './errors.ts';
 import { authRoutes, bearer } from './routes/auth.ts';
@@ -41,6 +42,16 @@ export function buildApp(db: Db, opts: AppOptions = {}) {
     logger: opts.log ?? false,
     bodyLimit: 2 * 1024 * 1024,
     trustProxy: opts.trustProxy ?? false,
+    // Every request gets an id that appears in each log line about it and in the X-Request-Id
+    // response header. A caller can send its own (a proxy's, say), if it looks like an id.
+    requestIdHeader: false,
+    genReqId: (req) => {
+      const sent = req.headers['x-request-id'];
+      return typeof sent === 'string' && /^[\w-]{8,64}$/.test(sent) ? sent : randomUUID();
+    },
+  });
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-request-id', req.id);
   });
   app.register(cors, { origin: opts.origins ?? false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   app.decorateRequest('userId', 0);
@@ -49,16 +60,16 @@ export function buildApp(db: Db, opts: AppOptions = {}) {
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err instanceof ZodError) return reply.code(400).send({ error: err.issues[0].message });
     const status = err.statusCode ?? 500;
-    if (status >= 500) req.log.error(err);
-    reply.code(status).send({ error: status >= 500 ? 'Something went wrong' : err.message });
+    if (status < 500) return reply.code(status).send({ error: err.message });
+    // The details stay in the log. The id lets a bug report be matched to its log lines.
+    req.log.error(err);
+    reply.code(status).send({ error: 'Something went wrong', requestId: req.id });
   });
 
   async function signedIn(req: FastifyRequest) {
-    const found = await db.query('SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()', [
-      tokenHash(bearer(req.headers.authorization)),
-    ]);
-    if (!found.rowCount) throw notSignedIn();
-    req.userId = found.rows[0].user_id;
+    const userId = await sessionUser(db, bearer(req.headers.authorization));
+    if (userId === null) throw notSignedIn();
+    req.userId = userId;
   }
   const ctx: RouteContext = { db, auth: { preHandler: signedIn } };
 
