@@ -414,8 +414,8 @@ function spendingTrends(months, catFn, o) {
   };
   if (!res.enough) return res;
   // Choose how much of each trend to believe from how well each candidate predicted these months,
-  // pooled over every category: one choice for all, because a single category has too few months
-  // to choose reliably on its own.
+  // pooled over every category. Below 12 months this one choice is used for all of them, because a
+  // single category has too few months to choose reliably on its own.
   var tune = {
       series: d.order.map(function (c) {
         return d.cats[c];
