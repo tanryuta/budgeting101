@@ -1528,7 +1528,14 @@
       curN = 0,
       hk = imp.hdr.join('|').toLowerCase(),
       firstDup = null,
-      dateEv = '';
+      dateEv = '',
+      // Memos for the three per-row text steps. Statements repeat the same descriptions (the same
+      // shop, the same subscription) many times, and all three steps give the same answer for the
+      // same text, so each distinct description is worked out once. See decision 5.
+      memo = { clean: {}, norm: {}, guess: {} },
+      once = function (table, fn, key) {
+        return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : (table[key] = fn(key));
+      };
     imp.tx = [];
     imp.xfer = [];
     if (m.dec !== 'auto') imp.dec = m.dec;
@@ -1635,14 +1642,14 @@
         return;
       }
       seen[key] = 1;
-      var cl = clean(raw),
-        nm = norm(raw);
+      var cl = once(memo.clean, clean, raw),
+        nm = once(memo.norm, norm, raw);
       if (sp < 0 && XFER.test(cl)) {
         imp.xfer.push(raw);
         return;
       }
       var o = mer[nm] || (mer[nm] = { n: 0, net: 0, raw: raw, v: {}, ex: {} }),
-        g = guessWhy(cl);
+        g = once(memo.guess, guessWhy, cl);
       if (/\b(refund|return|reversal|erstattung)\b/.test(cl)) o.rf = 1;
       o.n++;
       // Net kept in whole cents (o.nc) so a purchase and its exact refund net to 0, not -1e-13.
