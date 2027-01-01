@@ -244,3 +244,41 @@ test('a damaged page link is refused with a clear message', async () => {
   const r = await call('GET', '/v1/transactions?cursor=bm90LWEtY3Vyc29y');
   assert.deepEqual([r.statusCode, r.json().error], [400, 'That page link is not valid']);
 });
+
+test('regular payments are found from saved transactions, and only the owner sees them', async () => {
+  const [a, b] = [await user(), await user()];
+  for (const date of ['2026-01-15', '2026-02-15', '2026-03-15'])
+    await a.call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date, cents: 1699, description: 'NETFLIX.COM', category: 'Subscriptions' }));
+  await a.call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date: '2026-03-02' }));
+  const mine = (await a.call('GET', '/v1/recurring?today=2026-03-20')).json();
+  assert.deepEqual(mine.items.map((r: any) => [r.name, r.cadence, r.nextDate]), [['Netflix', 'monthly', '2026-04-15']]);
+  assert.equal(mine.monthlyCents, 1699);
+  assert.deepEqual((await b.call('GET', '/v1/recurring?today=2026-03-20')).json().items, []);
+  assert.equal((await a.call('GET', '/v1/recurring?today=March')).statusCode, 400);
+});
+
+test('changing the password needs the current one, and signs out other devices only', async () => {
+  const { email, call } = await user();
+  const login = async (password: string) =>
+    app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password } });
+  const other = (await login('long-password-1')).json().token;
+  const otherCall = (url: string) => app.inject({ url, headers: { authorization: `Bearer ${other}` } });
+
+  const wrong = await call('PUT', '/v1/me/password', { current: 'not-my-password', next: 'brand-new-password' });
+  assert.deepEqual([wrong.statusCode, wrong.json().error], [403, 'Your current password is not right']);
+  assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'short' })).statusCode, 400);
+
+  assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'brand-new-password' })).statusCode, 204);
+  assert.equal((await call('GET', '/v1/settings')).statusCode, 200, 'this device stays signed in');
+  assert.equal((await otherCall('/v1/settings')).statusCode, 401, 'the other device is signed out');
+  assert.equal((await login('long-password-1')).statusCode, 401);
+  assert.equal((await login('brand-new-password')).statusCode, 200);
+});
+
+test('signing out other devices keeps this one', async () => {
+  const { email, call } = await user();
+  for (let i = 0; i < 2; i++)
+    await app.inject({ method: 'POST', url: '/v1/auth/login', payload: { email, password: 'long-password-1' } });
+  assert.deepEqual((await call('POST', '/v1/auth/logout-others')).json(), { signedOut: 2 });
+  assert.equal((await call('GET', '/v1/settings')).statusCode, 200);
+});

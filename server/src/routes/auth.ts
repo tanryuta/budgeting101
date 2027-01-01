@@ -4,12 +4,16 @@ import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { checkPassword, hashPassword, startSession, tokenHash } from '../auth.ts';
+import { withTransaction, type Queryable } from '../db.ts';
+import { HttpError } from '../errors.ts';
 import type { RouteContext } from './context.ts';
 
+const password = z.string().min(10, 'Use at least 10 characters').max(200);
 const credentials = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(200)),
-  password: z.string().min(10, 'Use at least 10 characters').max(200)
+  password,
 });
+const passwordChange = z.object({ current: z.string().max(200), next: password });
 
 export const bearer = (header?: string) => header?.replace(/^Bearer /, '') ?? '';
 
@@ -23,7 +27,7 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
       const { email, password } = credentials.parse(req.body);
       const made = await db.query(
         'INSERT INTO users (email, password_hash) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING RETURNING id',
-        [email, await hashPassword(password)]
+        [email, await hashPassword(password)],
       );
       if (!made.rowCount) return reply.code(409).send({ error: 'That email already has an account' });
       return reply.code(201).send({ token: await startSession(db, made.rows[0].id) });
@@ -37,7 +41,29 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
       if (!ok || !found.rowCount) return reply.code(401).send({ error: 'Wrong email or password' });
       return { token: await startSession(db, found.rows[0].id) };
     });
+
+    /**
+     * Needs the current password as well as a session, so a phone left unlocked cannot be used to
+     * take over the account. Every other device is signed out; this one stays signed in.
+     */
+    api.put('/v1/me/password', auth, async (req, reply) => {
+      const { current, next } = passwordChange.parse(req.body);
+      const found = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.userId]);
+      if (!(await checkPassword(current, found.rows[0].password_hash)))
+        throw new HttpError(403, 'Your current password is not right');
+      if (current === next) throw new HttpError(400, 'Choose a password you have not used here');
+      await withTransaction(db, async (tx) => {
+        await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.userId, await hashPassword(next)]);
+        await signOutOthers(tx, req.userId, req.headers.authorization);
+      });
+      return reply.code(204).send();
+    });
   });
+
+  /** Signs out every other device, for a lost phone. Answers how many were signed out. */
+  app.post('/v1/auth/logout-others', auth, async (req) => ({
+    signedOut: await signOutOthers(db, req.userId, req.headers.authorization),
+  }));
 
   app.post('/v1/auth/logout', auth, async (req, reply) => {
     await db.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash(bearer(req.headers.authorization))]);
@@ -48,4 +74,9 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
     await db.query('DELETE FROM users WHERE id = $1', [req.userId]);
     return reply.code(204).send();
   });
+}
+
+async function signOutOthers(db: Queryable, userId: number, header?: string) {
+  const gone = await db.query('DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2', [userId, tokenHash(bearer(header))]);
+  return gone.rowCount ?? 0;
 }

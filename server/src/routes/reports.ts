@@ -1,7 +1,8 @@
 /** Read-only totals for the Summary and Plan screens. They read `monthly_totals`, not every transaction. */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { month } from '../shapes.ts';
+import { findRecurring } from '../recurring.ts';
+import { day, month } from '../shapes.ts';
 import type { RouteContext } from './context.ts';
 
 export function reportRoutes(app: FastifyInstance, { db, auth }: RouteContext) {
@@ -54,5 +55,21 @@ export function reportRoutes(app: FastifyInstance, { db, auth }: RouteContext) {
       ),
     ]);
     return { rows: rows.rows, sources: sources.rows };
+  });
+
+  /**
+   * Subscriptions and bills that repeat on a schedule, from the last 13 months of spending.
+   * `today` is the phone's date, so "overdue" means the same thing wherever the server runs.
+   */
+  app.get('/v1/recurring', auth, async (req) => {
+    const { today } = z.object({ today: day.default(() => new Date().toISOString().slice(0, 10)) }).parse(req.query);
+    const found = await db.query(
+      `SELECT posted_on AS date, amount_cents AS cents, description, category FROM transactions
+       WHERE user_id = $1 AND kind = 'expense' AND NOT transfer
+         AND posted_on > $2::date - interval '13 months' AND posted_on <= $2::date`,
+      [req.userId, today],
+    );
+    const items = findRecurring(found.rows, today);
+    return { items, monthlyCents: items.reduce((sum, r) => sum + r.monthlyCents, 0) };
   });
 }
