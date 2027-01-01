@@ -105,14 +105,26 @@
 
     <fieldset class="whatif" id="whatIf">
       <legend>What-if</legend>
-      <p class="sub">Move a slider to see how a change would affect this month, your emergency fund runway and the forecast (the dashed green line). Nothing you set here changes your budget.</p>
+      <p class="sub">Move a slider, or type an exact percentage or monthly amount, to see how a change would affect this month, your emergency fund runway and the forecast (the dashed green line). Nothing you set here changes your budget.</p>
       <div class="wi-sliders">
         <label for="wi-inc">Income <output id="wi-inc-o" for="wi-inc"></output></label>
         <input id="wi-inc" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-inc-pct" type="number" min="-100" max="1000" step="any" aria-label="Income: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-inc-amt" type="number" min="0" step="any" aria-label="Income: dollars a month"></label>
+        </div>
         <label for="wi-rent">Rent &amp; fees <output id="wi-rent-o" for="wi-rent"></output></label>
         <input id="wi-rent" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-rent-pct" type="number" min="-100" max="1000" step="any" aria-label="Rent &amp; fees: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-rent-amt" type="number" min="0" step="any" aria-label="Rent &amp; fees: dollars a month"></label>
+        </div>
         <label for="wi-other">Other spending <output id="wi-other-o" for="wi-other"></output></label>
         <input id="wi-other" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-other-pct" type="number" min="-100" max="1000" step="any" aria-label="Other spending: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-other-amt" type="number" min="0" step="any" aria-label="Other spending: dollars a month"></label>
+        </div>
       </div>
       <button type="button" class="tab-x" id="wiReset">Reset sliders</button>
       <div class="scroll" id="wiStats"></div>

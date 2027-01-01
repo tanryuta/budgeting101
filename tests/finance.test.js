@@ -367,3 +367,20 @@ test('whatIf: income, rent and other spending scale separately, and savings rate
   assert.deepEqual([w.inc, w.rent, w.other, w.exp, w.net], [3600, 1800, 350, 2150, 1450]);
   assert.equal(whatIf([], exp, cat, 'Rent & fees', { inc: 0, rent: 0, other: 0 }).rate, null);
 });
+
+test('pctForAmount: a typed dollar amount comes back to the cent through whatIf', () => {
+  const { pctForAmount, whatIf } = load();
+  for (const [base, amount] of [
+    [1500, 1637.45],
+    [3600, 3601],
+    [973, 0.01],
+    [120, 119.99],
+    [9.77, 1637.45]
+  ]) {
+    const w = whatIf([{ amt: base }], [], () => 'x', 'Rent & fees', { inc: pctForAmount(amount, base) });
+    assert.equal(w.inc, amount);
+  }
+  assert.equal(pctForAmount(50000, 1000), 4900); // no upper limit on a typed amount
+  assert.equal(pctForAmount(-5, 1000), -100);
+  assert.equal(pctForAmount(500, 0), null); // nothing to scale
+});

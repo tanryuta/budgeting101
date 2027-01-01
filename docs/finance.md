@@ -156,7 +156,7 @@ The band needs at least 3 misses (4 months up to the one you picked); with fewer
 
 ### What-if (`whatIf`)
 
-Three sliders change the picked month by a percentage, from −50% to +50%:
+Three sliders change the picked month by a percentage, from −50% to +50%. For an exact figure, or one outside that range, type either a percentage (−100% to +1000%) or the monthly dollar amount (no upper limit) in the boxes under each slider (`pctForAmount` turns an amount into its percentage). The dollar box is off when the month has nothing in that group to scale:
 
 - **Income:** every income item.
 - **Rent & fees:** expenses in the Rent & fees category.
