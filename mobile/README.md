@@ -38,5 +38,5 @@ import the same two files again: nothing is duplicated and the payments are matc
 
 ## Differences from the web app
 
-Trip and category changes need a connection. The forecast uses fixed 2% income and 3% spending growth.
+Trip dates use the system calendar. Trip and category changes need a connection. The forecast uses fixed 2% income and 3% spending growth.
 Flight fares are the same sample data as the web app. A backup from the web app can't be restored here.

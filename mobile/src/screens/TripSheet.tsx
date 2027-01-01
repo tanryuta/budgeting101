@@ -5,15 +5,15 @@ import { request } from '../data/api';
 import airports from '../logic/airports.json';
 import fares from '../logic/fares.json';
 import { TRIP_LINES, fareRef, fareVerdict, fitFareModel, priceLog, tripCalc, type TripData } from '../logic/finance';
-import { isoDay, money } from '../logic/format';
+import { isoDay, longDay, money } from '../logic/format';
 import { confirm } from '../ui/confirm';
+import DateField from '../ui/DateField';
 import { Button, Card, Field, Message, Row, Segmented, Sheet } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
 const model = fitFareModel(fares);
 export const dollars = (v: number) => money(Math.round(v * 100), false);
 const number = (text: string) => Math.max(0, Number(text.replace(/[$,\s]/g, '')) || 0);
-const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
 
 export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData; id?: string; net: number; onClose: (changed: boolean) => void }) {
   const c = useTheme();
@@ -36,7 +36,7 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
 
   async function save() {
     if (!t.name.trim()) return setError('Give the trip a name');
-    if ([t.depart, t.ret].some((d) => d && !isDay(d))) return setError('Write dates as YYYY-MM-DD, such as 2027-03-14');
+    if (t.depart && t.ret && t.ret < t.depart) return setError('The return date is before the departure date');
     setBusy(true);
     try {
       await request('PUT', `/v1/trips/${id ?? Crypto.randomUUID()}`, { ...t, people: Math.max(1, Math.round(t.people)) });
@@ -68,11 +68,14 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
       <View style={{ paddingHorizontal: 16, gap: 10 }}>
         <Field label="Trip name" value={t.name} onChangeText={(name) => set({ name })} maxLength={60} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Field label="From (YVR)" value={t.from} onChangeText={(v) => set({ from: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1 }} />
-          <Field label="To (LAX)" value={t.to} onChangeText={(v) => set({ to: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1 }} />
+          <Field label="From (YVR)" value={t.from} onChangeText={(v) => set({ from: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1, minWidth: 0, width: 0 }} />
+          <Field label="To (LAX)" value={t.to} onChangeText={(v) => set({ to: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1, minWidth: 0, width: 0 }} />
         </View>
-        <Field label="Leave (YYYY-MM-DD)" value={t.depart} onChangeText={(depart) => set({ depart })} keyboardType="numbers-and-punctuation" maxLength={10} />
-        <Field label="Return (YYYY-MM-DD)" value={t.ret} onChangeText={(ret) => set({ ret })} keyboardType="numbers-and-punctuation" maxLength={10} />
+        <View style={{ backgroundColor: c.card, borderRadius: 10, overflow: 'hidden' }}>
+          {/* Moving the departure past the return moves the return with it. */}
+          <DateField first label="Leave" value={t.depart} onChange={(depart) => set({ depart, ret: t.ret && depart && t.ret < depart ? depart : t.ret })} />
+          <DateField label="Return" value={t.ret} min={t.depart || undefined} onChange={(ret) => set({ ret })} />
+        </View>
         <Field label="Travellers" value={typed.people ?? String(t.people)} keyboardType="number-pad"
           onChangeText={(v) => type('people', v, (people) => set({ people: Math.min(99, Math.max(1, people)) }))} />
         <Field label="Saved for it so far ($)" value={shown('saved', t.saved)} keyboardType="decimal-pad" onChangeText={(v) => type('saved', v, (saved) => set({ saved }))} />
@@ -122,7 +125,7 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
             </View>
           )}
           <Button title="Log Today's Price" kind="plain" onPress={() => t.quote > 0 && set({ log: [...t.log, { d: isoDay(new Date()), p: t.quote }] })} />
-          {log && <Text style={{ color: c.sub }}>{log.n} price(s) logged. Lowest {dollars(log.lowest.p)} on {log.lowest.d}.</Text>}
+          {log && <Text style={{ color: c.sub }}>{log.n} price(s) logged. Lowest {dollars(log.lowest.p)} on {longDay(log.lowest.d)}.</Text>}
         </View>
       </Card>
 

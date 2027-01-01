@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLoad } from '../data/useLoad';
 import { useSettings } from '../data/useSettings';
 import { cashFlow, tripCalc, type TripData } from '../logic/finance';
-import { isoDay, thisMonth } from '../logic/format';
+import { isoDay, longDay, thisMonth } from '../logic/format';
 import { toMonths, type Rollup } from '../logic/months';
 import { Card, IconButton, Message, Row, Screen } from '../ui/kit';
 import TripSheet, { dollars } from './TripSheet';
@@ -30,7 +30,7 @@ export default function TripsScreen() {
             const fits = calc.fits === null ? '' : calc.monthsLeft! < 0 ? 'past' : calc.fits ? 'fits your budget' : 'over your budget';
             return (
               <Row key={t.id} first={i === 0} title={t.data.name} value={dollars(calc.plan)} onPress={() => setOpen(t)}
-                detail={[t.data.depart, calc.perMonth ? `${dollars(calc.perMonth)}/month` : '', fits].filter(Boolean).join(' · ') || 'No dates yet'} />
+                detail={[t.data.depart && longDay(t.data.depart), calc.perMonth ? `${dollars(calc.perMonth)}/month` : '', fits].filter(Boolean).join(' · ') || 'No dates yet'} />
             );
           })}
         </Card>

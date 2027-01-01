@@ -31,3 +31,10 @@ export const dayName = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
 };
+/** 'YYYY-MM-DD' as a local date, for the calendar picker. */
+export const dayDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+export const longDay = (day: string) =>
+  dayDate(day).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
