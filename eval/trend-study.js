@@ -95,7 +95,11 @@ function study(known, n) {
     const r = rng(330 + 17 * si + known),
       err = {},
       inside = { ols: 0, tuned: 0 },
+      held = {},
       picks = {};
+    let width = 0,
+      score = 0,
+      olsScore = 0;
     for (let k = 0; k < N; k++) {
       const h = household(r, sit, known, known + 12),
         months = asMonths(h, known),
@@ -119,9 +123,20 @@ function study(known, n) {
           const key = m + '@' + a;
           err[key] = (err[key] || 0) + Math.abs(truth - guess[m]);
         });
+        if (truth >= p.lo && truth <= p.hi) held[a] = (held[a] || 0) + 1;
+        if (a === 12) {
+          width += p.hi - p.lo;
+          // Interval score (Gneiting and Raftery, 2007) for a central 80% range: its width, plus 10 times
+          // (2 / 0.2) how far the truth fell outside it. Lower is better, and unlike coverage alone it
+          // can't be gamed by widening the range.
+          score += p.hi - p.lo + 10 * Math.max(0, p.lo - truth) + 10 * Math.max(0, truth - p.hi);
+        }
         if (a === 12) {
           const w = totFit.half(x);
-          if (truth >= Math.max(0, ols - w) && truth <= ols + w) inside.ols++;
+          const lo = Math.max(0, ols - w),
+            hi = ols + w;
+          if (truth >= lo && truth <= hi) inside.ols++;
+          olsScore += hi - lo + 10 * Math.max(0, lo - truth) + 10 * Math.max(0, truth - hi);
           if (truth >= p.lo && truth <= p.hi) inside.tuned++;
         }
       });
@@ -131,6 +146,12 @@ function study(known, n) {
     out[sit] = {
       mae,
       coverage12: { ols: Math.round((inside.ols / N) * 100), tuned: Math.round((inside.tuned / N) * 100) },
+      // How often the tuned projection's 80% range held, 1, 3 and 12 months out, and its average
+      // width 12 months out: a range can always be made to hold by making it wider.
+      held: H.map((a) => Math.round(((held[a] || 0) / N) * 100)),
+      width12: Math.round(width / N),
+      score12: Math.round(score / N),
+      olsScore12: Math.round(olsScore / N),
       picks
     };
   });
@@ -139,14 +160,29 @@ function study(known, n) {
 
 function show(known, res) {
   console.log(`\n${known} known months, ${N} households per situation. Typical miss of total spending ($/month):`);
-  console.log(
-    '                ' + H.map((a) => `${a} month${a > 1 ? 's' : ''} ahead`.padEnd(26)).join('') + '80% range held'
-  );
-  console.log('  situation     ' + H.map(() => ' same  mean   ols tuned    ').join('') + '12 mo out: ols, tuned');
+  console.log('                ' + H.map((a) => `${a} month${a > 1 ? 's' : ''} ahead`.padEnd(26)).join(''));
+  console.log('  situation     ' + H.map(() => ' same  mean   ols tuned    ').join(''));
   Object.entries(res).forEach(([sit, o]) => {
     const cell = (a) => ['same', 'mean', 'ols', 'tuned'].map((m) => String(o.mae[m + '@' + a]).padStart(5)).join(' ');
+    console.log('  ' + sit.padEnd(12) + H.map((a) => cell(a) + '    ').join(''));
+  });
+  console.log('  The 80% range: how often it held, and its interval score 12 months out (lower is better):');
+  console.log(
+    '  situation     held 12 mo: ols tuned   tuned held 1 / 3 / 12 mo   score 12 mo: ols tuned   tuned width'
+  );
+  Object.entries(res).forEach(([sit, o]) => {
     console.log(
-      '  ' + sit.padEnd(12) + H.map((a) => cell(a) + '    ').join('') + `${o.coverage12.ols}%, ${o.coverage12.tuned}%`
+      '  ' +
+        sit.padEnd(12) +
+        `${o.coverage12.ols}%`.padStart(16) +
+        `${o.coverage12.tuned}%`.padStart(6) +
+        o.held
+          .map((x) => x + '%')
+          .join(' / ')
+          .padStart(27) +
+        String(o.olsScore12).padStart(19) +
+        String(o.score12).padStart(6) +
+        ('$' + o.width12).padStart(14)
     );
   });
   console.log('  Chosen candidate (share of households):');

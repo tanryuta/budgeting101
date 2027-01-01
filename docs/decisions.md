@@ -19,7 +19,7 @@ This page records six changes made on 1 January 2027, each drawing on one course
 node --test                                          # 114 Node tests
 python3 -m unittest discover -s tools -p 'test_*.py' # 9 Python tests
 node eval/money-rounding.js                          # decision 1
-node eval/trend-study.js                             # decision 2 (about 2 seconds)
+node eval/trend-study.js                             # decision 2 (a few seconds)
 node eval/import-speed.js index.html old/index.html  # decision 5, against a checkout of an older version
 node eval/eval.js index.html                         # categorization accuracy, unchanged at 99.0% / 97.0%
 ```
@@ -125,16 +125,26 @@ Because Sxx grows with the cube of the number of months, a fixed λ shrinks less
 
 - **Against the old trend line:** smaller misses in all 10 cases, by 3% (creep, 12 months) to 81% (rent rise, 6 months).
 - **Against the simple baselines:** the tuned projection is never the best by a wide margin, and never far behind: at worst 15% above whichever simple method suited the situation (a test checks it stays within 25% on a smaller run). Each fixed baseline is far worse somewhere: "same as last month" misses 41% more than the average on steady 12-month histories, and the average misses 7% more than the tuned projection on 12-month creep. That robustness is the point, because the app can't know which situation a real household is in.
+- **The 80% range is better overall, though too narrow in two situations.** How often a range holds can be gamed by widening it, so the study also scores each range with the *interval score* (its width, plus 10 times how far the truth fell outside it, the standard scoring rule for an 80% range; lower is better). The new range beats the old line's range in 9 of the 10 cases, for example $545 against $1,609 on steady 6-month histories; the exception is creep with 12 months ($881 against $779). It held 77% to 86% of the time in most cases, but only 54% to 63% 12 months out when spending was creeping or drifting (see limits and the follow-up below).
 - **On the example budget:** the tuned projection missed next month's spending by **$39** on average, against $67 for "same as last month", $75 for the average and $168 for the old line. That covers only 3 test months, so it's a rough check; the simulation is the real evidence.
 - **Cost:** about 2 ms per page render with 15 categories and 24 months on this machine.
 
 **Limits, stated on the page and here.**
 
-- **The 80% range is too narrow when there is a real trend or drift.** In the simulation it held 54% to 63% of the time for creep and drift, against 77% to 86% elsewhere (the old line's range held 47% to 85%). The range formula allows for noise and for uncertainty in the slope, but not for the bias that shrinking introduces. Calibrating the width from the backtest's own misses, as the forecast's range already does, is the next step.
+- **The 80% range is too narrow when there is a real trend or drift.** In the simulation it held 54% to 63% of the time 12 months out for creep and drift, against 77% to 86% elsewhere (the old line's range held 47% to 85%). The range formula allows for noise and for uncertainty in the slope, but not for the bias that shrinking introduces. An attempt to fix this made the ranges worse overall; see the follow-up below.
 - **Pooling can outvote one trending category.** With one creeping category among five, 6-month histories chose "flat" 93% of the time. Choosing per category would catch more real creeps but rest each choice on a handful of points; I haven't measured that trade yet.
 - **A category can be called rising while its projection stays flat.** The label comes from the t-test, the projection from the pooled choice. The "rising category" suggestion only appears when the projection adds spending, so in that case it doesn't appear; the table still shows the rise.
 - **I tried three selection rules on this same simulation** (smallest miss, and the one-standard-error rule with two orderings of caution) and kept the best. Choosing among rules on the same data that scores them can flatter the winner a little, the same problem this decision avoids inside the app. The margins between the two one-standard-error orderings were small; the gap to the smallest-miss rule was large.
 - **The simulation is mine.** Its situations and noise levels are my assumptions about household spending, not measured from real statements.
+
+### Follow-up: widening the range from its own misses (tried, measured, not shipped)
+
+The obvious fix for the narrow range is to size it from the backtest's own misses, as the 12-month forecast's range is. I tried two versions in `js/trends.js`, each making the range at least as wide as 1.28 times the typical miss k months ahead:
+
+1. **Misses compounding like a random walk** (typical one-month miss × √k). Coverage 12 months out rose to 91% to 100%, and the ranges became about three times as wide. Far too wide for steady spending, whose misses don't grow.
+2. **Misses growing as measured** (the typical 1-month and 3-month misses fit a growth rate, between "no growth" and "growing in step with the months"). Coverage in the creep and drift cases rose from 54%–63% to 65%–70%.
+
+But the second version's interval score was **worse in 8 of the 10 cases** (for example $988 against $703 for rent rise with 6 months) and better only for creep and drift with 12 months. The wider ranges cost more everywhere else than the extra hits gained. So it isn't shipped: a range that holds more often by being wider everywhere isn't a better range. The scoring rule caught what coverage alone would have hidden. The study keeps both measures, so the next attempt (for example widening only when the backtest shows misses growing clearly faster than the formula expects) can be judged the same way.
 
 ---
 
@@ -265,7 +275,7 @@ The worst case is slower because remembering answers that are never reused costs
 ## Considered and not done
 
 - **HTTP caching (ETag and `If-None-Match`) for the API's report endpoints**, so the iPhone app doesn't download unchanged totals again. A good fit for Internet Computing, but the API's tests need its packages installed and a database, which I didn't set up for this work. It is the strongest next candidate.
-- **Calibrating the trend range from its own backtest misses** (decision 2's main limit), the way the 12-month forecast already sizes its range.
+- **A better-targeted fix for the trend range** in the creep and drift cases; the simple calibration was measured and rejected (decision 2, follow-up).
 - **Choosing the trend shrinkage per category** rather than pooled, measured in `eval/trend-study.js` before shipping.
 - **Moving the CSV import off the main thread**, once it can be tested in real browsers from a local file.
 

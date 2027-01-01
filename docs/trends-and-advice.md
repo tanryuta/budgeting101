@@ -150,7 +150,7 @@ The checks catch invented numbers and categories. They can't tell whether advice
 - **The range assumes** the months scatter around the line independently and roughly normally. A single unusual month (a big one-off purchase) pulls the line and widens the range.
 - **"Clear" is a 90% test run on every category.** With many categories, expect one to be called rising or falling by chance now and then.
 - **Monthly totals, not habits.** A category can rise because prices rose, not because behaviour changed; the numbers can't tell these apart.
-- **The range is too narrow when spending really is creeping or drifting.** In the simulation the 80% range held 54% to 63% of the time in those cases (77% to 86% otherwise), because it leaves out the bias that shrinking a trend brings.
+- **The range is too narrow when spending really is creeping or drifting.** In the simulation the 80% range held 54% to 63% of the time 12 months out in those cases (77% to 86% otherwise), because it leaves out the bias that shrinking a trend brings. Overall it still scores better than the old line's range in 9 of 10 cases; a simple widening was tried and made it worse ([decision 2](decisions.md#follow-up-widening-the-range-from-its-own-misses-tried-measured-not-shipped)).
 - **One choice for all categories.** The shrinkage is chosen on all categories together, so one category that really is creeping among steady ones can be projected flat.
 - **Projections never go below $0,** so a fast-falling category stops at $0 instead of going negative, and the total can then differ slightly from one line through total spending.
 
