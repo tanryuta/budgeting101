@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useContext, type ReactNode } from 'react';
 import {
@@ -101,12 +102,17 @@ export function Row(props: {
   );
 }
 
+/** The light tick iOS gives when a picker changes. Phones without it (and the web build) skip it. */
+const tick = () => {
+  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+};
+
 export function Segmented<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   const c = useTheme();
   return (
     <Glass kind="control" style={s.segment}>
       {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}
+        <Pressable key={o.id} onPress={() => { if (o.id !== value) tick(); onChange(o.id); }} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}
           style={[s.segmentItem, o.id === value && [s.lifted, { backgroundColor: c.segment }]]}>
           <Text style={[s.small, { color: c.text, fontWeight: o.id === value ? '600' : '400' }]}>{o.label}</Text>
         </Pressable>
@@ -120,7 +126,7 @@ export function Chips({ options, value, onChange }: { options: string[]; value: 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
       {options.map((o) => (
-        <Pressable key={o} onPress={() => onChange(o)} accessibilityRole="button" accessibilityState={{ selected: o === value }}>
+        <Pressable key={o} onPress={() => { if (o !== value) tick(); onChange(o); }} accessibilityRole="button" accessibilityState={{ selected: o === value }}>
           {o === value ? (
             <View style={[s.chip, { backgroundColor: c.accent }]}>
               <Text style={[s.small, { color: '#fff', fontWeight: '600' }]}>{o}</Text>

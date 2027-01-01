@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeOutbox, type Change } from '../src/data/outbox';
 import { addMonths, toCents } from '../src/logic/format';
+import { suggest } from '../src/logic/suggest';
 import { pctForAmount } from '../src/logic/whatif';
 
 function memory() {
@@ -46,4 +47,11 @@ test('amounts and months', () => {
   assert.equal(pctForAmount(1650, 1500)!.toFixed(2), '10.00');
   assert.equal(pctForAmount(100, 0), null);
   assert.equal((9.77 * (1 + pctForAmount(1637.45, 9.77)! / 100)).toFixed(2), '1637.45');
+});
+
+test('a suggested category follows a renamed built-in category', () => {
+  const cats = ['Groceries', 'Transport', 'Other'];
+  assert.equal(suggest('SAFEWAY #123', cats), 'Other');
+  assert.equal(suggest('SAFEWAY #123', cats, { Food: 'Groceries' }), 'Groceries');
+  assert.equal(suggest('weekly groceries', cats), 'Groceries');
 });

@@ -24,6 +24,8 @@ export default function SettingsScreen({ email }: { email: string }) {
   const [error, setError] = useState('');
   const [managing, setManaging] = useState(false);
   const [newCategory, setNewCategory] = useState('');
+  // The category opened in the Categories sheet, and the name typed for it.
+  const [picked, setPicked] = useState<{ name: string; draft: string }>();
   const { categories, reload } = useSettings();
   const c = useTheme();
   const [passwords, setPasswords] = useState<{ current: string; next: string }>();
@@ -70,10 +72,19 @@ export default function SettingsScreen({ email }: { email: string }) {
       setNewCategory('');
       await reload();
     });
+  const renameCategory = () =>
+    attempt(async () => {
+      if (!picked || !picked.draft.trim() || picked.draft.trim() === picked.name) return setPicked(undefined);
+      await request('PATCH', `/v1/categories/${encodeURIComponent(picked.name)}`, { name: picked.draft.trim() });
+      setPicked(undefined);
+      await clearCache(); // saved screens still show the old name
+      await reload();
+    });
   const removeCategory = (name: string) =>
     confirm(`Remove ${name}?`, 'Its transactions move to Other and its budget is deleted.', 'Remove', () =>
       attempt(async () => {
         await request('DELETE', `/v1/categories/${encodeURIComponent(name)}`);
+        setPicked(undefined);
         await reload();
       }));
 
@@ -175,15 +186,27 @@ export default function SettingsScreen({ email }: { email: string }) {
         </Sheet>
       )}
       {managing && (
-        <Sheet title="Categories" onClose={() => setManaging(false)}>
+        <Sheet title="Categories" onClose={() => { setManaging(false); setPicked(undefined); }}>
           <View style={{ paddingHorizontal: 16, gap: 10 }}>
             <Field label="New category, e.g. Pets" value={newCategory} onChangeText={setNewCategory} maxLength={24} onSubmitEditing={addCategory} />
             <Button title="Add Category" onPress={addCategory} busy={busy} />
             <Message text={error} tone="red" />
           </View>
-          <Card note="Tap a category to remove it. Other always stays.">
+          <Card note="Tap a category to rename or remove it. Renaming moves its transactions and budget with it. Other always stays.">
             {categories.map((name, i) => (
-              <Row key={name} first={i === 0} icon={<CategoryIcon name={name} />} title={name} onPress={name === 'Other' ? undefined : () => removeCategory(name)} />
+              <Row key={name} first={i === 0} icon={<CategoryIcon name={name} />} title={name}
+                onPress={name === 'Other' ? undefined : () => { setError(''); setPicked(picked?.name === name ? undefined : { name, draft: name }); }}>
+                {picked?.name === name && (
+                  <View style={{ gap: 8, paddingTop: 10 }}>
+                    <Field label={`New name for ${name}`} value={picked.draft} onChangeText={(draft) => setPicked({ name, draft })}
+                      maxLength={24} autoFocus onSubmitEditing={renameCategory} />
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}><Button title="Rename" onPress={renameCategory} busy={busy} /></View>
+                      <View style={{ flex: 1 }}><Button title="Remove" kind="destructive" onPress={() => removeCategory(name)} /></View>
+                    </View>
+                  </View>
+                )}
+              </Row>
             ))}
           </Card>
         </Sheet>
