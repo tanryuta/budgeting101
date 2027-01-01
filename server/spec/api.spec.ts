@@ -9,7 +9,7 @@ const db = connect(process.env.TEST_DATABASE_URL ?? 'postgresql://localhost/budg
 const app = buildApp(db, { authLimit: 1000 });
 
 before(async () => {
-  await db.query('DROP TABLE IF EXISTS budgets, monthly_totals, transactions, sessions, users');
+  await db.query('DROP TABLE IF EXISTS card_receipts, settings, trips, budgets, monthly_totals, transactions, sessions, users');
   await migrate(db);
 });
 after(async () => {
@@ -32,7 +32,7 @@ async function rollupMatches() {
   const diff = await db.query(`
     WITH truth AS (SELECT user_id, date_trunc('month', posted_on)::date AS month, kind, category,
                           sum(amount_cents)::bigint AS total_cents, count(*) AS tx_count
-                   FROM transactions GROUP BY 1,2,3,4)
+                   FROM transactions WHERE NOT transfer GROUP BY 1,2,3,4)
     (SELECT * FROM truth EXCEPT SELECT * FROM monthly_totals)
     UNION ALL (SELECT * FROM monthly_totals EXCEPT SELECT * FROM truth)`);
   assert.equal(diff.rowCount, 0);
@@ -129,4 +129,86 @@ test('password attempts are rate limited', async () => {
     codes.push((await limited.inject({ method: 'POST', url: '/v1/auth/login', payload: { email: 'a@b.co', password: 'wrong-password' } })).statusCode);
   assert.deepEqual(codes, [401, 401, 401, 429, 429]);
   await limited.close();
+});
+
+const CHEQUING = `Date,Description,Amount
+2026-03-01,SAFEWAY STORE,-50.00
+2026-03-10,VISA PAYMENT THANK YOU,-120.00
+2026-03-11,VISA DEBIT PURCHASE DROPBOX,-75.00
+2026-03-12,MASTERCARD PAYMENT,-300.00
+`;
+const CARD = `Date,Description,Amount
+2026-03-03,STARBUCKS,45.00
+2026-03-04,CINEPLEX,75.00
+2026-03-11,PAYMENT RECEIVED - THANK YOU,-120.00
+2026-03-11,PAYMENT RECEIVED - THANK YOU,-75.00
+`;
+const spentIn = async (call: any, ym: string) =>
+  (await call('GET', `/v1/months`)).json().months.find((m: any) => m.ym === ym)?.expense;
+
+for (const [order, files] of [['bank first', [CHEQUING, CARD]], ['card first', [CARD, CHEQUING]]] as const)
+  test(`a card payment is not counted twice (${order})`, async () => {
+    const { call } = await user();
+    for (const csv of files) assert.equal((await call('POST', '/v1/import', { csv })).statusCode, 200);
+    // Purchases 50 + 75 + 45 + 75 = 245, plus the 300 payment with no matching card statement.
+    assert.equal(await spentIn(call, '2026-03'), 54500);
+    await rollupMatches();
+    const list = (await call('GET', '/v1/transactions')).json().items;
+    assert.deepEqual(list.filter((t: any) => t.transfer).map((t: any) => t.description), ['VISA PAYMENT THANK YOU']);
+    for (const csv of files) assert.equal((await call('POST', '/v1/import', { csv })).json().added, 0);
+    assert.equal(await spentIn(call, '2026-03'), 54500);
+  });
+
+test("the user's choice about a transfer is not undone by matching", async () => {
+  const { call } = await user();
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  await call('POST', '/v1/import', { csv: CARD });
+  const t = (await call('GET', '/v1/transactions')).json().items.find((x: any) => x.transfer);
+  const { id, ...body } = t;
+  await call('PUT', `/v1/transactions/${id}`, { ...body, transfer: false });
+  await call('POST', '/v1/import', { csv: CARD });
+  assert.equal(await spentIn(call, '2026-03'), 66500);
+  await rollupMatches();
+});
+
+test('custom categories are used by imports, and removing one moves its rows to Other', async () => {
+  const { call } = await user();
+  assert.equal((await call('POST', '/v1/categories', { name: 'Dropbox' })).statusCode, 204);
+  assert.equal((await call('POST', '/v1/categories', { name: 'dropbox' })).statusCode, 409);
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  const find = async () => (await call('GET', '/v1/transactions?q=DROPBOX')).json().items[0].category;
+  assert.equal(await find(), 'Dropbox');
+  await call('DELETE', '/v1/categories/Dropbox');
+  assert.equal(await find(), 'Other');
+  assert.equal((await call('DELETE', '/v1/categories/Other')).statusCode, 400);
+  await rollupMatches();
+});
+
+test('a backup restores everything, and a damaged one changes nothing', async () => {
+  const a = await user();
+  await a.call('POST', '/v1/import', { csv: CHEQUING });
+  await a.call('POST', '/v1/import', { csv: CARD });
+  await a.call('PUT', '/v1/budgets/Food', { cents: 20000 });
+  await a.call('PATCH', '/v1/settings', { open: 1000, fixed: { Food: true } });
+  await a.call('PUT', `/v1/trips/${randomUUID()}`, { name: 'Tokyo', depart: '2026-09-01', lines: { flights: { p: 900 } } });
+  const copy = (await a.call('GET', '/v1/backup')).json();
+  const b = await user();
+  assert.equal((await b.call('POST', '/v1/restore', copy)).statusCode, 200);
+  assert.deepEqual((await b.call('GET', '/v1/backup')).json(), copy);
+  await rollupMatches();
+  const damaged = { ...copy, transactions: [...copy.transactions, copy.transactions[0]] };
+  assert.equal((await b.call('POST', '/v1/restore', damaged)).statusCode, 422);
+  assert.deepEqual((await b.call('GET', '/v1/backup')).json(), copy);
+});
+
+test('SQL export has the web columns, a running balance and no transfers', async () => {
+  const { call } = await user();
+  await call('PATCH', '/v1/settings', { open: 1000 });
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  await call('POST', '/v1/import', { csv: CARD });
+  const lines = (await call('GET', '/v1/export.csv')).body.trim().split('\n');
+  assert.equal(lines[0], 'Date,Description,Amount,Balance,Category');
+  assert.equal(lines[1], '2026-03-01,SAFEWAY STORE,-50.00,950.00,Food');
+  assert.equal(lines.length, 1 + 5);
+  assert.ok(lines.at(-1)!.endsWith(',455.00,Credit card'));
 });

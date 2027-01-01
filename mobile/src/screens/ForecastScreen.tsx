@@ -1,9 +1,11 @@
 import Slider from '@react-native-community/slider';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Polygon, Polyline, Rect } from 'react-native-svg';
 import { useLoad } from '../data/useLoad';
-import { backtest, forecastBand, netHistory, series, whatIf } from '../logic/finance';
+import { useSettings } from '../data/useSettings';
+import { backtest, cashFlow, forecastBand, netHistory, series, tripOutflows, whatIf, type TripData } from '../logic/finance';
+import { toMonths, type Rollup } from '../logic/months';
 import { money, monthName, thisMonth, addMonths } from '../logic/format';
 import { clampPct, pctForAmount } from '../logic/whatif';
 import { Button, Card, Message, Row, Screen, s } from '../ui/kit';
@@ -31,7 +33,7 @@ function NumberBox({ label, value, onValue, disabled }: { label: string; value: 
   );
 }
 
-export default function ForecastScreen() {
+export default function ForecastScreen({ above }: { above?: ReactNode }) {
   const c = useTheme();
   const width = Math.min(useWindowDimensions().width, 500) - 64;
   const [change, setChange] = useState({ inc: 0, rent: 0, other: 0 });
@@ -42,9 +44,13 @@ export default function ForecastScreen() {
   const base = full.at(-1) ?? months.at(-1);
   const detail = useLoad<Summary>(`/v1/summary?month=${base?.ym ?? thisMonth()}`);
 
+  const settings = useSettings();
+  const rollup = useLoad<Rollup>(`/v1/rollup?month=${thisMonth()}`);
+  const trips = useLoad<{ trips: { data: TripData }[] }>('/v1/trips');
+
   if (!base || !detail.data) {
     return (
-      <Screen title="Forecast" onRefresh={history.reload}>
+      <Screen title="Forecast" above={above} onRefresh={history.reload}>
         <Message text={history.error ?? detail.error} tone="red" />
         <Message text={history.data && !base ? 'Add some transactions to see a forecast' : 'Loading…'} />
       </Screen>
@@ -56,8 +62,11 @@ export default function ForecastScreen() {
   const expenses = items.filter((i) => i.kind === 'expense');
   const now = whatIf(income, expenses, (x) => x.cat!, 'Rent & fees', { inc: 0, rent: 0, other: 0 });
   const then = whatIf(income, expenses, (x) => x.cat!, 'Rent & fees', change);
-  const plan = series(now.inc, now.exp, GROWTH.income, GROWTH.expense, 12, 0);
-  const alt = series(then.inc, then.exp, GROWTH.income, GROWTH.expense, 12, 0);
+  // Start from the Cash flow closing balance of the repeated month, and take out trips in their departure month.
+  const start = cashFlow(toMonths(rollup.data?.rows ?? []), settings.open, (x) => x.cat!).find((r) => r.ym === base.ym)?.close ?? 0;
+  const oneOff = tripOutflows((trips.data?.trips ?? []).map((t) => t.data), Array.from({ length: 12 }, (_, i) => addMonths(base.ym, i + 1)));
+  const plan = series(now.inc, now.exp, GROWTH.income, GROWTH.expense, 12, start, oneOff);
+  const alt = series(then.inc, then.exp, GROWTH.income, GROWTH.expense, 12, start, oneOff);
   const hist = netHistory((full.length ? full : months).map((m) => ({ ym: m.ym, income: [{ amt: m.income / 100 }], expenses: [{ amt: m.expense / 100 }] })));
   const test = backtest(hist, GROWTH.income, GROWTH.expense);
   const band = test.n >= 3 ? forecastBand(plan, test.rmse!) : null;
@@ -74,9 +83,9 @@ export default function ForecastScreen() {
   const set = (k: Key, pct: number) => setChange((old) => ({ ...old, [k]: pct }));
 
   return (
-    <Screen title="Forecast" onRefresh={() => { history.reload(); detail.reload(); }}>
+    <Screen title="Forecast" above={above} onRefresh={() => { history.reload(); detail.reload(); rollup.reload(); trips.reload(); }}>
       <Message text={history.offline ? 'Offline: showing what was last loaded' : undefined} tone="orange" />
-      <Card title="Next 12 months" padded note={`Starts from $0 and repeats ${monthName(base.ym)}, with income growing ${GROWTH.income}% and spending ${GROWTH.expense}% a year.`}>
+      <Card title="Next 12 months" padded note={`Starts from ${dollars(start)} and repeats ${monthName(base.ym)}, with income growing ${GROWTH.income}% and spending ${GROWTH.expense}% a year. Planned trips are taken out in the month you leave.`}>
         <Text style={{ color: c.text, fontSize: 28, fontWeight: '700' }}>{dollars(alt[11])}</Text>
         <Text style={{ color: c.sub, fontSize: 13, marginBottom: 8 }}>balance by {monthName(addMonths(base.ym, 12))}</Text>
         <Svg width={width} height={H} accessibilityLabel={`Projected balance ${dollars(plan[11])}, what-if ${dollars(alt[11])}`}>

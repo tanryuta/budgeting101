@@ -2,7 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { cachedGet } from '../data/api';
-import { CATS } from '../logic/categories';
+import { useSettings } from '../data/useSettings';
 import { dayName, money } from '../logic/format';
 import { CategoryIcon, Chips, Field, IconButton, Message, Row, Screen } from '../ui/kit';
 import { useTheme } from '../ui/theme';
@@ -13,6 +13,7 @@ const ALL = 'All';
 
 export default function TransactionsScreen() {
   const c = useTheme();
+  const { categories } = useSettings();
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState(ALL);
@@ -79,7 +80,7 @@ export default function TransactionsScreen() {
     <Screen title="Transactions" scroll={false} action={<IconButton icon="add-circle" label="Add transaction" onPress={() => setEditing('new')} />}>
       <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 10 }}>
         <Field label="Search" value={search} onChangeText={setSearch} autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" style={{ backgroundColor: c.fill }} />
-        <Chips options={[ALL, ...CATS, 'Income']} value={category} onChange={setCategory} />
+        <Chips options={[ALL, ...categories, 'Income']} value={category} onChange={setCategory} />
       </View>
       <Message text={state.error} tone="red" />
       <Message text={state.offline ? 'Offline: showing what was last loaded' : undefined} tone="orange" />
@@ -97,7 +98,7 @@ export default function TransactionsScreen() {
         renderItem={({ item, index }) => (
           <View style={{ backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: index ? 0 : 14, borderTopRightRadius: index ? 0 : 14,
             borderBottomLeftRadius: index === items.length - 1 ? 14 : 0, borderBottomRightRadius: index === items.length - 1 ? 14 : 0 }}>
-            <Row first={index === 0} icon={<CategoryIcon name={item.category} />} title={item.description} detail={`${dayName(item.date)} · ${item.category}`}
+            <Row first={index === 0} icon={<CategoryIcon name={item.category} />} title={item.description} detail={`${dayName(item.date)} · ${item.transfer ? 'Transfer, not counted' : item.category}`}
               value={(item.kind === 'income' ? '+' : '') + money(item.cents)} onPress={() => setEditing(item)} />
           </View>
         )}

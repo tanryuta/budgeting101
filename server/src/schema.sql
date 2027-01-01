@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS transactions (
   PRIMARY KEY (user_id, id),
   UNIQUE (user_id, import_key)
 );
+-- A transfer (such as paying your own credit card) is listed but not counted as spending.
+-- These are ALTERs so a database made by the first version is upgraded in place.
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS transfer boolean NOT NULL DEFAULT false;
+ALTER TABLE transactions ADD COLUMN IF NOT EXISTS transfer_by_user boolean NOT NULL DEFAULT false;
+
 CREATE INDEX IF NOT EXISTS tx_recent   ON transactions (user_id, posted_on DESC, id DESC);
 CREATE INDEX IF NOT EXISTS tx_category ON transactions (user_id, category, posted_on DESC, id DESC);
 CREATE INDEX IF NOT EXISTS tx_search   ON transactions USING gin (user_id, description gin_trgm_ops);
@@ -49,13 +54,36 @@ CREATE TABLE IF NOT EXISTS budgets (
   PRIMARY KEY (user_id, category)
 );
 
+-- "Payment received" rows seen on card statements. Each can cancel out one payment from a bank account.
+CREATE TABLE IF NOT EXISTS card_receipts (
+  user_id    bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+  key        text   NOT NULL,
+  posted_on  date   NOT NULL,
+  cents      bigint NOT NULL CHECK (cents > 0),
+  matched_id uuid,
+  PRIMARY KEY (user_id, key),
+  UNIQUE (user_id, matched_id),
+  FOREIGN KEY (user_id, matched_id) REFERENCES transactions (user_id, id) ON DELETE SET NULL (matched_id)
+);
+-- Categories, fixed/variable choices and cash-flow starting figures: small, read whole.
+CREATE TABLE IF NOT EXISTS settings (
+  user_id bigint PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+  data    jsonb  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trips (
+  user_id bigint NOT NULL REFERENCES users ON DELETE CASCADE,
+  id      uuid   NOT NULL,
+  data    jsonb  NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+
 -- The triggers run once per statement over all changed rows, so a 5,000-row import updates each
 -- total once. Rows are taken in key order so two imports cannot deadlock each other.
 CREATE OR REPLACE FUNCTION add_totals() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO monthly_totals AS t
   SELECT user_id, date_trunc('month', posted_on)::date, kind, category, sum(amount_cents), count(*)
-  FROM added GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4
+  FROM added WHERE NOT transfer GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4
   ON CONFLICT (user_id, month, kind, category)
   DO UPDATE SET total_cents = t.total_cents + excluded.total_cents, tx_count = t.tx_count + excluded.tx_count;
   RETURN NULL;
@@ -66,7 +94,7 @@ CREATE OR REPLACE FUNCTION remove_totals() RETURNS trigger LANGUAGE plpgsql AS $
 BEGIN
   UPDATE monthly_totals t SET total_cents = t.total_cents - r.total, tx_count = t.tx_count - r.n
   FROM (SELECT user_id, date_trunc('month', posted_on)::date AS month, kind, category,
-               sum(amount_cents) AS total, count(*) AS n FROM removed GROUP BY 1, 2, 3, 4) r
+               sum(amount_cents) AS total, count(*) AS n FROM removed WHERE NOT transfer GROUP BY 1, 2, 3, 4) r
   WHERE (t.user_id, t.month, t.kind, t.category) = (r.user_id, r.month, r.kind, r.category);
   DELETE FROM monthly_totals WHERE tx_count = 0 AND user_id IN (SELECT DISTINCT user_id FROM removed);
   RETURN NULL;

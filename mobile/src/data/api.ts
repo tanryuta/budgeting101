@@ -23,9 +23,9 @@ let email = '';
 let onSignedOut = () => {};
 export const onSessionEnd = (fn: () => void) => (onSignedOut = fn);
 
-export async function request<T = void>(method: string, path: string, body?: object): Promise<T> {
+export async function request<T = void>(method: string, path: string, body?: object, timeout = 10_000): Promise<T> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 10_000);
+  const timer = setTimeout(() => abort.abort(), timeout);
   let res: Response;
   try {
     res = await fetch(serverUrl() + path, {
@@ -40,6 +40,7 @@ export async function request<T = void>(method: string, path: string, body?: obj
     clearTimeout(timer);
   }
   if (res.status === 204) return undefined as T;
+  if (res.ok && res.headers.get('content-type')?.startsWith('text/csv')) return (await res.text()) as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) await forget();

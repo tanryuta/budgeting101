@@ -469,4 +469,4 @@ function whatIf(income, expenses, catFn, rentCat, w) {
 }
 /* finance-logic:end */
 
-export { series, netHistory, backtest, forecastBand, whatIf };
+export { series, netHistory, backtest, forecastBand, whatIf, isFixed, cashFlow, runway, flowNodes, TRIP_LINES, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog };

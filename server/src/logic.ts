@@ -20,12 +20,20 @@ if (!pipeline.includes(PUSH)) throw new Error('The CSV pipeline changed: update 
 // The web app only needs the month; the database also needs the day.
 pipeline = pipeline.replace(PUSH, PUSH.replace('raw: raw', "raw: raw, day: ('0' + d.d).slice(-2)"));
 
+// Keep the date and amount of each card-side "payment received" row, so it can be matched to the payment.
+const XFER_PUSH = 'imp.xfer.push(raw);';
+if (!pipeline.includes(XFER_PUSH)) throw new Error('The CSV pipeline changed: update XFER_PUSH in server/src/logic.ts');
+pipeline = pipeline.replace(
+  XFER_PUSH,
+  XFER_PUSH + " imp.got.push({ date: d.y + '-' + ('0' + d.m).slice(-2) + '-' + ('0' + d.d).slice(-2), sp: sp, raw: raw });",
+);
+
 const script = new vm.Script(
   [
-    'var data={months:[{expenses:[]}]};',
+    'var data={months:[{expenses:[]}],cats:USER_CATS};',
     "var document={getElementById:function(){return {innerHTML:'',textContent:''};}};",
     'function esc(s){return String(s);} function impRender(){}',
-    "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},map:null,s:null,dmy:false,quiet:true,noLearn:true};",
+    "var imp={rows:[],hdr:[],tx:[],mer:{},auto:{},cat:{},got:[],map:null,s:null,dmy:false,quiet:true,noLearn:true};",
     between('/* csv-rules:start', '/* csv-rules:end'),
     pipeline,
     'impLoad(INPUT);',
@@ -42,9 +50,16 @@ export type ImportRow = {
   key: string;
 };
 
-export function readStatement(csv: string) {
-  const ctx = vm.createContext({ INPUT: csv }) as any;
+function run(csv: string, categories?: string[]) {
+  const ctx = vm.createContext({ INPUT: csv, USER_CATS: categories }) as any;
   script.runInContext(ctx, { timeout: 5_000 });
+  return ctx;
+}
+
+export const DEFAULT_CATEGORIES: string[] = [...run('').CATS];
+
+export function readStatement(csv: string, categories?: string[]) {
+  const ctx = run(csv, categories && [...categories]);
   const rows: ImportRow[] = ctx.imp.tx.map((t: any) => {
     const income = ctx.isInc(ctx.imp.mer[t.nm]);
     // The pipeline treats money spent as positive; income is stored positive too.
@@ -65,5 +80,9 @@ export function readStatement(csv: string) {
     skipped: ctx.imp.s?.bad ?? 0,
     duplicates: ctx.imp.s?.dup ?? 0,
     transfers: ctx.imp.xfer?.length ?? 0,
+    receipts: [...(ctx.imp.got ?? [])].map((g: any) => {
+      const cents = Math.round(Math.abs(g.sp) * 100);
+      return { date: String(g.date), cents, key: `${g.date}|${String(g.raw).toLowerCase()}|${cents}` };
+    }),
   };
 }

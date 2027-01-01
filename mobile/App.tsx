@@ -7,14 +7,15 @@ import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onSessionEnd, restoreSession } from './src/data/api';
 import AuthScreen from './src/screens/AuthScreen';
-import ForecastScreen from './src/screens/ForecastScreen';
+import PlanScreen from './src/screens/PlanScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import TransactionsScreen from './src/screens/TransactionsScreen';
+import TripsScreen from './src/screens/TripsScreen';
 import { useTheme } from './src/ui/theme';
 
 const Tabs = createBottomTabNavigator();
-const icons = { Summary: 'pie-chart', Transactions: 'list', Forecast: 'trending-up', Settings: 'settings' } as const;
+const icons = { Summary: 'pie-chart', Transactions: 'list', Plan: 'trending-up', Trips: 'airplane', Settings: 'settings' } as const;
 
 export default function App() {
   const c = useTheme();
@@ -42,7 +43,8 @@ export default function App() {
           })}>
             <Tabs.Screen name="Summary" component={SummaryScreen} />
             <Tabs.Screen name="Transactions" component={TransactionsScreen} />
-            <Tabs.Screen name="Forecast" component={ForecastScreen} />
+            <Tabs.Screen name="Plan" component={PlanScreen} />
+            <Tabs.Screen name="Trips" component={TripsScreen} />
             <Tabs.Screen name="Settings">{() => <SettingsScreen email={email} />}</Tabs.Screen>
           </Tabs.Navigator>
         </NavigationContainer>

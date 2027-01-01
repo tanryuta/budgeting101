@@ -51,6 +51,18 @@ The trade-off: every write also updates a total, and that row is locked until th
 | `PUT` / `DELETE /v1/transactions/:id` | Save or remove |
 | `PUT /v1/budgets/:category` | Set a limit (0 removes it) |
 | `POST /v1/import` | Bank CSV, with `preview` and category overrides |
+| `GET` / `PATCH /v1/settings` | Categories, fixed or variable, opening balance, emergency fund |
+| `POST` / `DELETE /v1/categories` | Add or remove a category |
+| `GET /v1/rollup?month=YYYY-MM` | Monthly totals for cash flow, and that month's income by source |
+| `GET /v1/trips`, `PUT` / `DELETE /v1/trips/:id` | Trip budgets and price logs |
+| `GET /v1/backup`, `POST /v1/restore` | Whole account as JSON; restore is all or nothing |
+| `GET /v1/export.csv` | Columns for the budgeting101-sql project |
+
+## Card payments
+
+Card statements' "payment received" rows are stored in `card_receipts`. Each can cancel one bank payment of
+the same amount within five days (`src/cards.ts`), in whichever order the files arrive. Cancelled rows have
+`transfer = true`, which the triggers leave out of `monthly_totals`. A choice made by hand is never changed.
 
 ## Before putting it on the internet
 

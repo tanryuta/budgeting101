@@ -15,9 +15,9 @@ The app finds the API on the computer running Expo, port 8000. For another addre
 
 | Folder | Contents |
 |---|---|
-| `src/screens` | Summary, Transactions, Forecast, Settings, sign-in |
+| `src/screens` | Summary, Transactions, Plan (cash flow and forecast), Trips, Settings, sign-in |
 | `src/data` | API client, Keychain token, offline cache and outbox |
-| `src/logic` | Money and date helpers; forecast maths and category rules copied from the web app (`npm run sync-logic`) |
+| `src/logic` | Money and date helpers; finance maths, category rules and fare data copied from the web app (`npm run sync-logic`) |
 | `src/ui` | iOS-style components and system colours, light and dark |
 
 `npm test` and `npm run typecheck` run the checks.
@@ -28,7 +28,15 @@ Screens show the last answer they received. Adding, editing and deleting are que
 server is reachable again. A queued change does not show in the list until it has been sent. Budgets and CSV
 import need a connection.
 
-## Not ported from the web app yet
+## Card payments
 
-Trips and flight check, cash-flow statement, money-flow diagram, custom categories, backup and SQL export.
-The forecast is simpler: it starts from $0, with fixed 2% and 3% growth.
+Paying your own card is not new spending if the card's purchases are imported too. Import both statements,
+in either order: a payment is marked "Transfer, not counted" when the card statement shows the same amount
+arriving within five days. A payment with no match stays counted, and the import says so. Any transaction
+can also be switched by hand, and that choice is not overridden. If you imported before this was added,
+import the same two files again: nothing is duplicated and the payments are matched.
+
+## Differences from the web app
+
+Trip and category changes need a connection. The forecast uses fixed 2% income and 3% spending growth.
+Flight fares are the same sample data as the web app. A backup from the web app can't be restored here.

@@ -4,8 +4,11 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z, ZodError } from 'zod';
 import { checkPassword, hashPassword, startSession, tokenHash } from './auth.ts';
+import { matchCards, unlink, unmatchedPayments } from './cards.ts';
 import type { Db } from './db.ts';
+import { addExtras, readSettings } from './extras.ts';
 import { readStatement } from './logic.ts';
+import { category, day, month, transaction } from './shapes.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -13,20 +16,9 @@ declare module 'fastify' {
   }
 }
 
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-const day = z.iso.date();
-const category = z.string().trim().min(1).max(40);
-const cents = z.number().int().min(-1e11).max(1e11).refine((n) => n !== 0, 'Amount cannot be zero');
 const credentials = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(200)),
   password: z.string().min(10, 'Use at least 10 characters').max(200),
-});
-const transaction = z.object({
-  date: day,
-  kind: z.enum(['income', 'expense']),
-  cents,
-  description: z.string().trim().min(1).max(200),
-  category,
 });
 const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -44,7 +36,7 @@ function readCursor(cursor: string) {
 
 export function buildApp(db: Db, opts: { origins?: string[]; authLimit?: number; log?: boolean } = {}) {
   const app = Fastify({ logger: opts.log ?? false, bodyLimit: 2 * 1024 * 1024 });
-  app.register(cors, { origin: opts.origins ?? false, methods: ['GET', 'POST', 'PUT', 'DELETE'] });
+  app.register(cors, { origin: opts.origins ?? false, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
   app.decorateRequest('userId', 0);
 
   app.setErrorHandler((err: any, req, reply) => {
@@ -149,7 +141,7 @@ export function buildApp(db: Db, opts: { origins?: string[]; authLimit?: number;
       where.push(`(posted_on, id) < (${add(date)}::date, ${add(id)}::uuid)`);
     }
     const found = await db.query(
-      `SELECT id, posted_on AS date, kind, amount_cents AS cents, description, category
+      `SELECT id, posted_on AS date, kind, amount_cents AS cents, description, category, transfer
        FROM transactions WHERE ${where.join(' AND ')}
        ORDER BY posted_on DESC, id DESC LIMIT ${add(f.limit + 1)}`,
       args,
@@ -161,14 +153,22 @@ export function buildApp(db: Db, opts: { origins?: string[]; authLimit?: number;
   /** Create or replace. Sending the same request twice leaves one transaction. */
   app.put('/v1/transactions/:id', auth, async (req, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
-    const t = transaction.parse(req.body);
-    await db.query(
-      `INSERT INTO transactions (user_id, id, posted_on, kind, amount_cents, description, category)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+    // `transfer` is optional: leaving it out keeps whatever was decided before.
+    const t = transaction.extend({ transfer: z.boolean().optional() }).parse(req.body);
+    const saved = await db.query(
+      `INSERT INTO transactions AS old
+         (user_id, id, posted_on, kind, amount_cents, description, category, transfer, transfer_by_user)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, coalesce($8::boolean, false), coalesce($8::boolean, false))
        ON CONFLICT (user_id, id) DO UPDATE SET posted_on = excluded.posted_on, kind = excluded.kind,
-         amount_cents = excluded.amount_cents, description = excluded.description, category = excluded.category`,
-      [req.userId, id, t.date, t.kind, t.cents, t.description, t.category],
+         amount_cents = excluded.amount_cents, description = excluded.description, category = excluded.category,
+         transfer = coalesce($8::boolean, old.transfer),
+         transfer_by_user = old.transfer_by_user OR coalesce($8::boolean <> old.transfer, false)
+       RETURNING transfer_by_user`,
+      [req.userId, id, t.date, t.kind, t.cents, t.description, t.category, t.transfer ?? null],
     );
+    // The edit may have changed whether this is a matching card payment, so work it out again.
+    await unlink(db, req.userId, id);
+    if (!saved.rows[0].transfer_by_user) await matchCards(db, req.userId);
     return reply.code(204).send();
   });
 
@@ -200,8 +200,8 @@ export function buildApp(db: Db, opts: { origins?: string[]; authLimit?: number;
         categories: z.record(z.string(), category).default({}),
       })
       .parse(req.body);
-    const read = readStatement(body.csv);
-    if (!read.rows.length) return reply.code(422).send({ error: 'No transactions found in that file' });
+    const read = readStatement(body.csv, (await readSettings(db, req.userId)).categories);
+    if (!read.rows.length && !read.receipts.length) return reply.code(422).send({ error: 'No transactions found in that file' });
     const rows = read.rows.map((r) => ({
       ...r,
       category: r.kind === 'expense' && Object.hasOwn(body.categories, r.merchant) ? body.categories[r.merchant] : r.category,
@@ -226,8 +226,19 @@ export function buildApp(db: Db, opts: { origins?: string[]; authLimit?: number;
        ON CONFLICT (user_id, import_key) DO NOTHING`,
       [req.userId, JSON.stringify(rows.map((r) => ({ ...r, id: randomUUID() })))],
     );
-    return { ...stats, added: saved.rowCount, latestMonth: rows.map((r) => r.date.slice(0, 7)).sort().at(-1) };
+    await db.query(
+      `INSERT INTO card_receipts (user_id, key, posted_on, cents)
+       SELECT $1, r.key, r.date, r.cents FROM jsonb_to_recordset($2::jsonb) AS r(key text, date date, cents bigint)
+       WHERE r.cents > 0
+       ON CONFLICT (user_id, key) DO NOTHING`,
+      [req.userId, JSON.stringify(read.receipts)],
+    );
+    // Either statement can be imported first.
+    const matched = await matchCards(db, req.userId);
+    const unmatched = await unmatchedPayments(db, req.userId);
+    return { ...stats, matched, unmatched, added: saved.rowCount, latestMonth: rows.map((r) => r.date.slice(0, 7)).sort().at(-1) };
   });
 
+  addExtras(app, db, auth);
   return app;
 }

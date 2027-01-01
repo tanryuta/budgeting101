@@ -8,14 +8,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { categoryLook, useTheme } from './theme';
 
 export function Screen(props: {
-  title: string; action?: ReactNode; children: ReactNode; onRefresh?: () => void; scroll?: boolean;
+  title: string; action?: ReactNode; above?: ReactNode; children: ReactNode; onRefresh?: () => void; scroll?: boolean;
 }) {
   const c = useTheme();
   const header = (
-    <View style={s.header}>
-      <Text style={[s.title, { color: c.text }]} accessibilityRole="header">{props.title}</Text>
-      {props.action}
-    </View>
+    <>
+      {props.above}
+      <View style={s.header}>
+        <Text style={[s.title, { color: c.text }]} accessibilityRole="header">{props.title}</Text>
+        {props.action}
+      </View>
+    </>
   );
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.bg }}>
@@ -49,7 +52,7 @@ export function Card({ title, note, children, padded }: { title?: string; note?:
 }
 
 export function CategoryIcon({ name }: { name: string }) {
-  const look = categoryLook[name] ?? categoryLook.Other;
+  const look = categoryLook[name] ?? { icon: 'pricetag', color: '#30B0C7' }; // a category you added
   return (
     <View style={[s.icon, { backgroundColor: look.color }]}>
       <Ionicons name={look.icon as keyof typeof Ionicons.glyphMap} size={17} color="#fff" />
