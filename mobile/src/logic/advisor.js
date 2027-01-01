@@ -84,10 +84,12 @@ function adviceFacts(t, c) {
           return s + x.extra_over_12_months_vs_this_month;
         }, 0)
       ),
+      projection_method: t.model ? t.model.name : null,
       how_well_trend_lines_predicted_past_months:
         bt.n > 0
           ? {
               months_tested: bt.n,
+              typical_miss_projection_used: ar0(bt.mae.tuned),
               typical_miss_trend_line: ar0(bt.mae.trend),
               typical_miss_same_as_last_month: ar0(bt.mae.same),
               typical_miss_average_so_far: ar0(bt.mae.mean),

@@ -135,6 +135,177 @@ function fitLine(y) {
   };
 }
 
+// ---- Shrunk trend lines, tuned on your own months ------------------------------------------
+// A least-squares line through a few noisy months chases the noise: on the example budget it
+// missed next month's spending by more than "same as last month" did. So the projection doesn't
+// use the raw line. It chooses, from the candidates below, the one that has predicted YOUR past
+// months best, the way a model's settings are chosen by validation rather than by fit. The
+// candidates run from "no trend" to "the full least-squares trend":
+//   'last'    - the last month repeats (what the 12-month forecast assumes)
+//   Infinity  - a flat line at the average of the months
+//   256 .. 4  - ridge regression: the slope is shrunk towards 0 by lam, slope = Sxy / (Sxx + lam)
+//   0         - the ordinary least-squares line (no shrinking)
+// Decision 2 in docs/decisions.md has the reasoning and eval/trend-study.js the evidence.
+var TREND_CANDIDATES = ['last', Infinity, 256, 64, 16, 4, 0];
+var TREND_TUNE_H = [1, 3]; // months ahead that the tuning scores, the same two the tab reports
+
+// A line through y with its slope shrunk by ridge penalty lam (lam = 0 is least squares, Infinity
+// is flat at the mean). x is centred, so the intercept is the mean and is never shrunk: only the
+// slope is penalised. shrink = Sxx / (Sxx + lam) is the share of the least-squares slope kept, and
+// it grows as months are added (Sxx grows as n^3), so more history lets more of a trend through.
+//   half(x) - half-width of an 80% range for one month at x. The slope's variance under ridge is
+//             sd^2 * Sxx / (Sxx + lam)^2, so a shrunk line widens more slowly. The shrinking also
+//             biases the line, which this range doesn't include; eval/trend-study.js measures how
+//             often the range really holds.
+function ridgeLine(y, lam) {
+  var n = y.length,
+    xbar = (n - 1) / 2,
+    ybar = 0,
+    sxx = 0,
+    sxy = 0,
+    i;
+  for (i = 0; i < n; i++) ybar += y[i];
+  ybar /= n;
+  for (i = 0; i < n; i++) {
+    sxx += (i - xbar) * (i - xbar);
+    sxy += (i - xbar) * (y[i] - ybar);
+  }
+  var shrink = lam === Infinity || sxx === 0 ? 0 : sxx / (sxx + lam),
+    slope = shrink ? sxy / (sxx + lam) : 0,
+    sse = 0;
+  for (i = 0; i < n; i++) {
+    var e = y[i] - (ybar + slope * (i - xbar));
+    sse += e * e;
+  }
+  // Degrees of freedom left after fitting: the mean uses 1, the slope uses `shrink` of 1.
+  var df = Math.max(1, n - 1 - shrink),
+    sd = Math.sqrt(sse / df),
+    t90 = tQuant(T90, Math.round(df), 1.2816);
+  return {
+    n: n,
+    slope: slope,
+    shrink: shrink,
+    sd: sd,
+    at: function (x) {
+      return ybar + slope * (x - xbar);
+    },
+    half: function (x) {
+      var d = x - xbar,
+        v = 1 + 1 / n + (sxx ? (d * d * sxx) / ((sxx + lam) * (sxx + lam)) : 0);
+      return t90 * sd * Math.sqrt(lam === Infinity ? 1 + 1 / n : v);
+    }
+  };
+}
+
+// "The last month repeats", as a line. Its range is a random walk's: each month ahead adds one more
+// month-to-month change, so the half-width grows with the square root of the months ahead, sized
+// from the typical change between consecutive months.
+function lastLine(y) {
+  var n = y.length,
+    last = y[n - 1],
+    ss = 0;
+  for (var i = 1; i < n; i++) ss += (y[i] - y[i - 1]) * (y[i] - y[i - 1]);
+  var df = Math.max(1, n - 1),
+    sd = n > 1 ? Math.sqrt(ss / df) : 0,
+    t90 = tQuant(T90, df, 1.2816);
+  return {
+    n: n,
+    slope: 0,
+    shrink: 0,
+    sd: sd,
+    at: function () {
+      return last;
+    },
+    half: function (x) {
+      return t90 * sd * Math.sqrt(Math.max(1, x - (n - 1)));
+    }
+  };
+}
+function candidateLine(y, cand) {
+  return cand === 'last' ? lastLine(y) : ridgeLine(y, cand);
+}
+
+// Every candidate's miss on every month it could have predicted, for a set of series (one per
+// category), without ever looking ahead: from each past month t with at least TREND_MIN months
+// before it, each candidate sees only the (up to TREND_WINDOW) months before t and predicts the
+// month h ahead. Misses are summed over the series, in dollars, so each entry is
+// { target, h, err: [miss for each candidate] }. Cost: (series x months x horizons) entries, each
+// needing one O(TREND_WINDOW) fit per candidate, so O(C * n * 7 * 12); with 12 months and 15
+// categories that is about 15,000 small fits, well under a millisecond. Building the table once
+// means choosing at any cut-off (pickCandidate) is a single pass over it, with no refitting.
+function trendErrors(seriesList, n, hs) {
+  hs = hs || TREND_TUNE_H;
+  var rows = [];
+  hs.forEach(function (h) {
+    for (var t = TREND_MIN; t + h - 1 < n; t++) {
+      var err = TREND_CANDIDATES.map(function () {
+        return 0;
+      });
+      seriesList.forEach(function (y) {
+        var past = y.slice(Math.max(0, t - TREND_WINDOW), t),
+          actual = y[t + h - 1];
+        TREND_CANDIDATES.forEach(function (c, g) {
+          err[g] += Math.abs(actual - Math.max(0, candidateLine(past, c).at(past.length - 1 + h)));
+        });
+      });
+      rows.push({ target: t + h - 1, h: h, err: err });
+    }
+  });
+  return rows;
+}
+
+// Which candidate to use, judged only on the months before `before`, that is, on what was known
+// when month `before` began. With nothing to score yet it returns 'last', which is what the
+// forecast already assumes, so no trend is claimed without evidence.
+//
+// It doesn't simply take the smallest average miss. With a handful of scored months the smallest
+// is partly luck, and luck favours the candidates that bend most to the data. So it uses the
+// "one standard error" rule: find the smallest average miss, allow one standard error of that
+// average on top, and take the most cautious candidate within that allowance, in the order
+// TREND_CAUTIOUS_FIRST. eval/trend-study.js compares this with taking the plain smallest.
+var TREND_CAUTIOUS_FIRST = [Infinity, 256, 64, 'last', 16, 4, 0];
+function pickCandidate(rows, before) {
+  var G = TREND_CANDIDATES.length,
+    used = rows.filter(function (r) {
+      return r.target < before;
+    }),
+    k = used.length;
+  if (!k) return { cand: 'last', index: 0, scored: 0, mae: null };
+  var mean = [],
+    g;
+  for (g = 0; g < G; g++) {
+    mean.push(
+      used.reduce(function (a, r) {
+        return a + r.err[g];
+      }, 0) / k
+    );
+  }
+  var best = 0;
+  for (g = 1; g < G; g++) if (mean[g] < mean[best]) best = g;
+  var ss = used.reduce(function (a, r) {
+      return a + (r.err[best] - mean[best]) * (r.err[best] - mean[best]);
+    }, 0),
+    allow = mean[best] + Math.sqrt(ss / Math.max(1, k - 1)) / Math.sqrt(k) + 1e-9,
+    pick = best;
+  for (var i = 0; i < TREND_CAUTIOUS_FIRST.length; i++) {
+    var gi = TREND_CANDIDATES.indexOf(TREND_CAUTIOUS_FIRST[i]);
+    if (mean[gi] <= allow) {
+      pick = gi;
+      break;
+    }
+  }
+  return { cand: TREND_CANDIDATES[pick], index: pick, best: best, scored: k, mae: mean.map(tr2) };
+}
+
+// A short name for a candidate, for the page and the adviser's figures.
+function candidateName(cand, n) {
+  if (cand === 'last') return 'same as last month';
+  if (cand === Infinity) return 'flat at the average';
+  if (cand === 0) return 'full trend line';
+  var sxx = (n * (n * n - 1)) / 12; // sum of (x - xbar)^2 for x = 0..n-1
+  return 'trend line, ' + Math.round((sxx / (sxx + cand)) * 100) + '% of its slope kept';
+}
+
 // The next h months if the line carries on, never below $0, with an 80% range per month.
 // Returns null with fewer than TREND_MIN months.
 function trendForecast(y, h) {
@@ -150,18 +321,24 @@ function trendForecast(y, h) {
   return { fit: f, points: pts };
 }
 
-// How well three ways of predicting a month have done on your own history, h months ahead.
+// How well these ways of predicting a month have done on your own history, h months ahead.
 // At each past month t with at least TREND_MIN months before it, each method sees only those
 // months and predicts month t - 1 + h:
 //   same   - the last month repeats (what the 12-month forecast assumes)
 //   mean   - the average of the months so far
-//   trend  - the line through the months so far, carried on (never below $0)
+//   trend  - the least-squares line through the months so far, carried on (never below $0)
+//   tuned  - (when `tune` is given) the candidate that pickCandidate would have chosen at month t,
+//            from misses on months before t only, applied to each category and added up. Because
+//            the choice itself is made without the month it is scored on, this is an honest
+//            out-of-sample score for the whole "choose, then predict" procedure; scoring the
+//            chosen candidate on the same months it was chosen on would flatter it.
 // mae is the average size of a miss in dollars. best is the method with the smallest mae, or
 // null when no month could be tested.
-function trendBacktest(y, h, yms) {
+function trendBacktest(y, h, yms, tune) {
   h = h || 1;
-  var rows = [],
-    abs = { same: 0, mean: 0, trend: 0 };
+  var methods = tune ? ['tuned', 'trend', 'same', 'mean'] : ['trend', 'same', 'mean'],
+    rows = [],
+    abs = { same: 0, mean: 0, trend: 0, tuned: 0 };
   for (var t = TREND_MIN; t + h - 1 < y.length; t++) {
     var past = y.slice(Math.max(0, t - TREND_WINDOW), t),
       f = fitLine(past),
@@ -171,24 +348,39 @@ function trendBacktest(y, h, yms) {
     });
     mean /= past.length;
     var actual = y[t + h - 1],
-      p = { same: past[past.length - 1], mean: mean, trend: Math.max(0, f.at(past.length - 1 + h)) };
-    rows.push({
-      ym: yms ? yms[t + h - 1] : null,
-      actual: actual,
-      same: tr2(p.same),
-      mean: tr2(p.mean),
-      trend: tr2(p.trend)
-    });
+      p = { same: past[past.length - 1], mean: mean, trend: Math.max(0, f.at(past.length - 1 + h)) },
+      row = {
+        ym: yms ? yms[t + h - 1] : null,
+        actual: actual,
+        same: tr2(p.same),
+        mean: tr2(p.mean),
+        trend: tr2(p.trend)
+      };
+    if (tune) {
+      var pick = pickCandidate(tune.rows, t);
+      p.tuned = 0;
+      tune.series.forEach(function (cy) {
+        var cp = cy.slice(Math.max(0, t - TREND_WINDOW), t);
+        p.tuned += Math.max(0, candidateLine(cp, pick.cand).at(cp.length - 1 + h));
+      });
+      row.tuned = tr2(p.tuned);
+      row.tunedWith = candidateName(pick.cand, past.length);
+      abs.tuned += Math.abs(actual - p.tuned);
+    }
+    rows.push(row);
     abs.same += Math.abs(actual - p.same);
     abs.mean += Math.abs(actual - p.mean);
     abs.trend += Math.abs(actual - p.trend);
   }
   var n = rows.length;
   if (!n) return { h: h, n: 0, rows: rows, mae: null, best: null };
-  var mae = { same: tr2(abs.same / n), mean: tr2(abs.mean / n), trend: tr2(abs.trend / n) },
-    best = ['trend', 'same', 'mean'].reduce(function (a, b) {
-      return mae[b] < mae[a] ? b : a;
-    });
+  var mae = {};
+  methods.forEach(function (k) {
+    mae[k] = tr2(abs[k] / n);
+  });
+  var best = methods.reduce(function (a, b) {
+    return mae[b] < mae[a] ? b : a;
+  });
   return { h: h, n: n, rows: rows, mae: mae, best: best };
 }
 
@@ -220,17 +412,47 @@ function spendingTrends(months, catFn, o) {
     projected: null
   };
   if (!res.enough) return res;
+  // Choose how much of each trend to believe from how well each candidate predicted these months,
+  // pooled over every category: one choice for all, because a single category has too few months
+  // to choose reliably on its own.
+  var tune = {
+      series: d.order.map(function (c) {
+        return d.cats[c];
+      })
+    },
+    choice;
+  tune.rows = trendErrors(tune.series, n);
+  choice = pickCandidate(tune.rows, n);
+  res.model = {
+    cand: choice.cand === Infinity ? 'flat' : choice.cand,
+    name: candidateName(choice.cand, n),
+    shrink: choice.cand === 'last' ? 0 : ridgeLine(d.spend, choice.cand).shrink,
+    scored: choice.scored,
+    candidates: TREND_CANDIDATES.map(function (c, g) {
+      return { name: candidateName(c, n), mae: choice.mae ? choice.mae[g] : null };
+    })
+  };
   var proj = [];
   for (var k = 0; k < h; k++) proj.push(0);
   d.order.forEach(function (c) {
     var y = d.cats[c],
-      tf = trendForecast(y, h),
-      f = tf.fit,
+      line = candidateLine(y, choice.cand),
+      tf = { points: [] },
+      f = fitLine(y),
       cur = hasNow ? +now[c] || 0 : y[n - 1],
       extra = 0,
       b = budget[c] > 0 ? +budget[c] : null,
       over = 0,
       cross = null;
+    // The projection follows the chosen candidate; the slope, t and "rising" label below still come
+    // from the least-squares line, because they answer a different question (is there a trend at
+    // all?) that a significance test is built for.
+    for (var j = 1; j <= h; j++) {
+      var x = n - 1 + j,
+        v = Math.max(0, line.at(x)),
+        w = line.half(x);
+      tf.points.push({ k: j, value: tr2(v), lo: tr2(Math.max(0, v - w)), hi: tr2(v + w) });
+    }
     tf.points.forEach(function (p, i) {
       proj[i] += p.value;
       extra += p.value - cur;
@@ -246,6 +468,7 @@ function spendingTrends(months, catFn, o) {
       avg: tr2(avg),
       now: tr2(cur),
       slope: tr2(f.slope),
+      slopeUsed: tr2(line.slope),
       slopePct: avg > 0 ? f.slope / avg : null,
       t: isFinite(f.t) ? Math.round(f.t * 100) / 100 : f.t > 0 ? 99 : -99,
       clear: f.clear,
@@ -258,11 +481,12 @@ function spendingTrends(months, catFn, o) {
     });
   });
   // Total spending: the sum of the category lines (the same as one line through the total, since
-  // least squares is linear in y, except where a category stops at $0). Its range comes from the
-  // total's own spread, because categories that move together don't cancel out.
-  var tot = fitLine(d.spend);
+  // ridge regression, like least squares, is linear in y, except where a category stops at $0). Its
+  // range comes from the total's own spread, because categories that move together don't cancel out.
+  var tot = fitLine(d.spend),
+    totLine = candidateLine(d.spend, choice.cand);
   res.projected = proj.map(function (v, i) {
-    var w = tot.half(n + i);
+    var w = totLine.half(n + i);
     return { k: i + 1, value: tr2(v), lo: tr2(Math.max(0, v - w)), hi: tr2(v + w) };
   });
   res.spend = {
@@ -270,8 +494,8 @@ function spendingTrends(months, catFn, o) {
     now: hasNow ? tr2(sumValues(now)) : d.spend[n - 1],
     slope: tr2(tot.slope),
     clear: tot.clear,
-    backtest: trendBacktest(d.spend, 1, d.yms),
-    backtest3: trendBacktest(d.spend, 3, d.yms)
+    backtest: trendBacktest(d.spend, 1, d.yms, tune),
+    backtest3: trendBacktest(d.spend, 3, d.yms, tune)
   };
   var inc = fitLine(d.income);
   res.income = { avg: tr2(inc.mean), slope: tr2(inc.slope), clear: inc.clear };

@@ -173,3 +173,102 @@ test('the balance if trends continue matches the forecast when spending has no t
   const b = series(3200, 2100, 2, 0, 12, 1000, trips);
   a.forEach((v, i) => near(v, b[i], 0.01));
 });
+
+/* ---------- Shrunk trend lines, tuned on your own months (decision 2 in docs/decisions.md) ---------- */
+
+test('ridgeLine: no penalty is least squares, an infinite one is flat at the mean', () => {
+  const { ridgeLine, fitLine } = load();
+  const y = [100, 130, 110, 160, 150, 170];
+  const ols = fitLine(y);
+  near(ridgeLine(y, 0).slope, ols.slope);
+  near(ridgeLine(y, 0).at(8), ols.at(8));
+  const flat = ridgeLine(y, Infinity);
+  assert.equal(flat.slope, 0);
+  near(flat.at(20), 820 / 6);
+  // Worked example: x = 0..5 so Sxx = 17.5 and Sxy = 230 (OLS slope 230 / 17.5 = 13.14); with
+  // lam = 16 the slope is 230 / 33.5 = 6.87, and 17.5 / 33.5 of the OLS slope is kept.
+  near(ols.slope, 230 / 17.5);
+  const r = ridgeLine(y, 16);
+  near(r.slope, 230 / 33.5);
+  near(r.shrink, 17.5 / 33.5);
+});
+
+test('ridgeLine: a shrunk line widens more slowly than least squares further out', () => {
+  const { ridgeLine } = load();
+  const y = [100, 130, 110, 160, 150, 170];
+  const a = ridgeLine(y, 0),
+    b = ridgeLine(y, 64);
+  assert.ok(b.half(17) - b.half(6) < a.half(17) - a.half(6));
+});
+
+test('pickCandidate: with nothing to score it claims no trend', () => {
+  const { pickCandidate, trendErrors } = load();
+  const rows = trendErrors([[100, 120, 140]], 3);
+  assert.equal(rows.length, 0);
+  assert.equal(pickCandidate(rows, 3).cand, 'last');
+});
+
+test('pickCandidate never looks at the month it is choosing for, or later', () => {
+  const { pickCandidate, trendErrors } = load();
+  const a = [500, 520, 480, 530, 510, 900, 950, 990];
+  const b = a.slice(0, 5).concat([100, 50, 20]); // same first five months, very different after
+  const before = 5;
+  const pa = pickCandidate(trendErrors([a], a.length), before),
+    pb = pickCandidate(trendErrors([b], b.length), before);
+  assert.equal(pa.cand, pb.cand);
+  assert.deepEqual(plain(pa.mae), plain(pb.mae));
+});
+
+test('pickCandidate: the one-standard-error rule prefers caution unless the evidence is clear', () => {
+  const { pickCandidate, TREND_CANDIDATES } = load();
+  const G = TREND_CANDIDATES.length,
+    full = TREND_CANDIDATES.indexOf(0),
+    flat = TREND_CANDIDATES.indexOf(Infinity);
+  const row = (target, fullErr, flatErr) => ({
+    target,
+    h: 1,
+    err: Array.from({ length: G }, (_, g) => (g === full ? fullErr : g === flat ? flatErr : 1000))
+  });
+  // The full line is a little better on average but the misses vary a lot: within one standard error.
+  const noisy = [row(3, 10, 60), row(4, 150, 80), row(5, 20, 70), row(6, 120, 75)];
+  assert.equal(pickCandidate(noisy, 7).cand, Infinity);
+  // The full line is better every single month: well outside one standard error.
+  const clear = [row(3, 10, 90), row(4, 12, 95), row(5, 11, 92), row(6, 9, 91)];
+  assert.equal(pickCandidate(clear, 7).cand, 0);
+});
+
+test('tuned backtest: each month is predicted with a choice made from earlier months only', () => {
+  const { spendingTrends } = load();
+  const base = { Food: [500, 520, 480, 530, 510, 540, 505, 525] };
+  const t1 = spendingTrends(monthsOf(base, 3000), cat, {});
+  const changed = { Food: base.Food.slice(0, 7).concat([5000]) };
+  const t2 = spendingTrends(monthsOf(changed, 3000), cat, {});
+  // Every backtest row except the one predicting the changed last month must be identical.
+  const rows = (t) => t.spend.backtest.rows.filter((r) => r.ym !== t.yms[7]).map((r) => [r.ym, r.tuned]);
+  assert.deepEqual(plain(rows(t1)), plain(rows(t2)));
+});
+
+test('on a steady creep the projection keeps the trend and beats the simple baselines', () => {
+  const { spendingTrends } = load();
+  const food = Array.from({ length: 12 }, (_, i) => 400 + 25 * i + (i % 2 ? 6 : -6));
+  const t = spendingTrends(monthsOf({ Food: food, Rent: Array(12).fill(1500) }, 4000), cat, {});
+  assert.notEqual(t.model.cand, 'last');
+  assert.notEqual(t.model.cand, 'flat');
+  const f = t.cats.find((c) => c.cat === 'Food');
+  assert.ok(f.slopeUsed > 20, `kept ${f.slopeUsed} of a $25 a month rise`);
+  const m = t.spend.backtest.mae;
+  assert.ok(m.tuned < m.same && m.tuned < m.mean, JSON.stringify(m));
+});
+
+test('simulation: the tuned projection never does worse than the plain trend line 12 months out', () => {
+  const { study, SITUATIONS } = require('../eval/trend-study.js');
+  for (const known of [6, 12]) {
+    const res = study(known, 150);
+    for (const sit of Object.keys(SITUATIONS)) {
+      const m = res[sit].mae;
+      assert.ok(m['tuned@12'] <= m['ols@12'], `${sit}, ${known} months: ${JSON.stringify(m)}`);
+      // and stays close to whichever simple baseline happened to suit the situation best
+      assert.ok(m['tuned@12'] <= 1.25 * Math.min(m['same@12'], m['mean@12']), `${sit}, ${known} months`);
+    }
+  }
+});

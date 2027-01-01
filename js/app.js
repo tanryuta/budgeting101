@@ -2746,7 +2746,13 @@
       (sp.clear
         ? ', a clear trend.'
         : ', which is within its normal month-to-month swing, so it may not be a real trend.') +
-      ' If every category keeps its own trend, spending reaches about <b>' +
+      ' Projected with <b>' +
+      esc(tr.model.name) +
+      '</b>' +
+      (tr.model.scored
+        ? ' (the most cautious choice that has predicted your own months about as well as the best)'
+        : ' (there are no past months to test on yet, so no trend is assumed)') +
+      ', spending reaches about <b>' +
       money(Math.round(last.value)) +
       '</b> a month by ' +
       esc(ymLabel(yms[n - 1])) +
@@ -2763,22 +2769,22 @@
       (neg >= 0 ? ', going below $0 in ' + esc(ymLabel(yms[neg])) : '') +
       '. ' +
       (b1.n
-        ? 'Tested on your own months, a trend line missed the next month’s spending by <b>' +
-          money(Math.round(b1.mae.trend)) +
+        ? 'Tested on your own months, this projection missed the next month’s spending by <b>' +
+          money(Math.round(b1.mae.tuned)) +
           '</b> on average, against ' +
+          money(Math.round(b1.mae.trend)) +
+          ' for a plain trend line, ' +
           money(Math.round(b1.mae.same)) +
           ' for “same as last month” and ' +
           money(Math.round(b1.mae.mean)) +
           ' for “average so far”' +
-          (b1.best === 'trend'
-            ? ', so trends have been the better guide for you.'
-            : ', so read the trend path as what could happen if habits carry on, not as a prediction.') +
+          (b1.best === 'tuned' ? '.' : ', so treat the projection as a rough guide rather than a prediction.') +
           (b1.n < 6 ? ' That test covers only ' + b1.n + ' months, so it is a rough check.' : '')
         : '');
     box.innerHTML =
       '<table class="cmp"><tr><th>Category</th><th>Average</th><th>This month</th><th>Trend</th><th>In ' +
       n +
-      ' months if it continues</th><th>Over ' +
+      ' months, projected</th><th>Over ' +
       n +
       ' months vs this month</th><th>Budget</th></tr>' +
       tr.cats
@@ -2793,6 +2799,9 @@
             '</td><td>' +
             perMonth(c.slope) +
             (c.direction === 'steady' ? (Math.round(c.slope) ? ' (not clear)' : '') : ', <b>' + c.direction + '</b>') +
+            (Math.round(c.slopeUsed) !== Math.round(c.slope)
+              ? ' <span class="sub">(projection uses ' + perMonth(c.slopeUsed) + ')</span>'
+              : '') +
             '</td><td>' +
             money(Math.round(c.last.value)) +
             ' <span class="sub">(' +
@@ -2831,6 +2840,10 @@
               '</td><td>' +
               money(Math.round(r.actual)) +
               '</td><td>' +
+              money(Math.round(r.tuned)) +
+              ' <span class="sub">(' +
+              esc(r.tunedWith) +
+              ')</span></td><td>' +
               money(Math.round(r.trend)) +
               '</td><td>' +
               money(Math.round(r.same)) +
@@ -2842,10 +2855,12 @@
           .join('');
       };
     bt.innerHTML = b1.n
-      ? '<table class="cmp"><tr><th>Month predicted</th><th>How far ahead</th><th>Actual spending</th><th>Trend line</th><th>Same as last month</th><th>Average so far</th></tr>' +
+      ? '<table class="cmp"><tr><th>Month predicted</th><th>How far ahead</th><th>Actual spending</th><th>This page’s projection</th><th>Plain trend line</th><th>Same as last month</th><th>Average so far</th></tr>' +
         rowsOf(b1, '1 month ahead') +
         rowsOf(b3, '3 months ahead') +
         '<tr><th scope="row">Typical miss</th><td>1 month ahead</td><td></td><td>' +
+        money(Math.round(b1.mae.tuned)) +
+        '</td><td>' +
         money(Math.round(b1.mae.trend)) +
         '</td><td>' +
         money(Math.round(b1.mae.same)) +
@@ -2854,6 +2869,8 @@
         '</td></tr>' +
         (b3.n
           ? '<tr><th scope="row">Typical miss</th><td>3 months ahead</td><td></td><td>' +
+            money(Math.round(b3.mae.tuned)) +
+            '</td><td>' +
             money(Math.round(b3.mae.trend)) +
             '</td><td>' +
             money(Math.round(b3.mae.same)) +
