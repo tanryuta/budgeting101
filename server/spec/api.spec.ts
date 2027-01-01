@@ -129,7 +129,10 @@ test('deleting an account removes everything it owned', async () => {
   await call('PUT', '/v1/budgets/Food', { cents: 5000 });
   const count = async () => (await db.query('SELECT (SELECT count(*) FROM users) u, (SELECT count(*) FROM monthly_totals) m')).rows[0];
   const earlier = await count();
-  assert.equal((await call('DELETE', '/v1/me')).statusCode, 204);
+  assert.equal((await call('DELETE', '/v1/me')).statusCode, 400, 'no password');
+  assert.equal((await call('DELETE', '/v1/me', { password: 'wrong-password' })).statusCode, 403);
+  assert.equal((await count()).u, earlier.u);
+  assert.equal((await call('DELETE', '/v1/me', { password: 'long-password-1' })).statusCode, 204);
   assert.equal((await count()).u, earlier.u - 1);
   assert.equal((await count()).m, earlier.m - 1);
   await rollupMatches();
@@ -265,7 +268,7 @@ test('changing the password needs the current one, and signs out other devices o
   const otherCall = (url: string) => app.inject({ url, headers: { authorization: `Bearer ${other}` } });
 
   const wrong = await call('PUT', '/v1/me/password', { current: 'not-my-password', next: 'brand-new-password' });
-  assert.deepEqual([wrong.statusCode, wrong.json().error], [403, 'Your current password is not right']);
+  assert.deepEqual([wrong.statusCode, wrong.json().error], [403, 'Your password is not right']);
   assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'short' })).statusCode, 400);
 
   assert.equal((await call('PUT', '/v1/me/password', { current: 'long-password-1', next: 'brand-new-password' })).statusCode, 204);

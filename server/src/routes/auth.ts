@@ -48,14 +48,20 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
      */
     api.put('/v1/me/password', auth, async (req, reply) => {
       const { current, next } = passwordChange.parse(req.body);
-      const found = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.userId]);
-      if (!(await checkPassword(current, found.rows[0].password_hash)))
-        throw new HttpError(403, 'Your current password is not right');
+      await checkCurrent(db, req.userId, current);
       if (current === next) throw new HttpError(400, 'Choose a password you have not used here');
       await withTransaction(db, async (tx) => {
         await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.userId, await hashPassword(next)]);
         await signOutOthers(tx, req.userId, req.headers.authorization);
       });
+      return reply.code(204).send();
+    });
+
+    /** Deleting the account cannot be undone, so it also needs the password, not only a session. */
+    api.delete('/v1/me', auth, async (req, reply) => {
+      const { password: typed } = z.object({ password: z.string().max(200) }, 'Enter your password to delete the account').parse(req.body);
+      await checkCurrent(db, req.userId, typed);
+      await db.query('DELETE FROM users WHERE id = $1', [req.userId]);
       return reply.code(204).send();
     });
   });
@@ -80,10 +86,13 @@ export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opt
     return reply.code(204).send();
   });
 
-  app.delete('/v1/me', auth, async (req, reply) => {
-    await db.query('DELETE FROM users WHERE id = $1', [req.userId]);
-    return reply.code(204).send();
-  });
+
+}
+
+/** 403 rather than 401, so the app does not take a mistyped password as a lost session. */
+async function checkCurrent(db: Queryable, userId: number, password: string) {
+  const found = await db.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+  if (!(await checkPassword(password, found.rows[0].password_hash))) throw new HttpError(403, 'Your password is not right');
 }
 
 async function signOutOthers(db: Queryable, userId: number, header?: string) {

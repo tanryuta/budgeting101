@@ -29,6 +29,8 @@ export default function SettingsScreen({ email }: { email: string }) {
   const { categories, reload } = useSettings();
   const c = useTheme();
   const [passwords, setPasswords] = useState<{ current: string; next: string }>();
+  // The password typed to confirm deleting the account, while that sheet is open.
+  const [deleting, setDeleting] = useState<string>();
 
   async function attempt(job: () => Promise<void>) {
     setBusy(true);
@@ -144,7 +146,7 @@ export default function SettingsScreen({ email }: { email: string }) {
   const remove = () =>
     confirm('Delete account?', 'This permanently deletes your transactions and budgets from the server.', 'Delete', () =>
       attempt(async () => {
-        await request('DELETE', '/v1/me');
+        await request('DELETE', '/v1/me', { password: deleting });
         await clearCache();
         await forget();
       }));
@@ -163,7 +165,7 @@ export default function SettingsScreen({ email }: { email: string }) {
         <Row title="Export for SQL…" onPress={exportSql} />
       </Card>
       <Message text={message} />
-      <Message text={preview || managing || passwords ? undefined : error} tone="red" />
+      <Message text={preview || managing || passwords || deleting !== undefined ? undefined : error} tone="red" />
       <Card title="Account">
         <Row first title="Signed in as" detail={email} />
         <Row title="Change Password…" onPress={() => { setError(''); setPasswords({ current: '', next: '' }); }} />
@@ -171,8 +173,18 @@ export default function SettingsScreen({ email }: { email: string }) {
         <Row title="Sign Out" onPress={signOut} />
       </Card>
       <Card>
-        <Row first title="Delete Account" color={c.red} onPress={remove} />
+        <Row first title="Delete Account…" color={c.red} onPress={() => { setError(''); setDeleting(''); }} />
       </Card>
+      {deleting !== undefined && (
+        <Sheet title="Delete Account" onClose={() => setDeleting(undefined)}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            <Field label="Password" value={deleting} onChangeText={setDeleting} secureTextEntry autoComplete="current-password"
+              textContentType="password" autoFocus onSubmitEditing={remove} />
+            <Button title="Delete Account" kind="destructive" onPress={remove} busy={busy} />
+            <Message text={error || 'Your password is needed, so nobody else can delete your data from an unlocked phone.'} tone={error ? 'red' : 'sub'} />
+          </View>
+        </Sheet>
+      )}
       {passwords && (
         <Sheet title="Change Password" onClose={() => setPasswords(undefined)}>
           <View style={{ paddingHorizontal: 16, gap: 12 }}>
