@@ -6,6 +6,7 @@ import { useLoad } from '../data/useLoad';
 import { addMonths, money, monthName, thisMonth, toCents } from '../logic/format';
 import { Button, Card, CategoryIcon, Field, IconButton, Message, Row, Screen, Sheet } from '../ui/kit';
 import { useTheme } from '../ui/theme';
+import RegularPayments from './RegularPayments';
 import TransactionSheet from './TransactionSheet';
 
 type Summary = {
@@ -103,6 +104,7 @@ export default function SummaryScreen() {
           })}
         </Card>
       )}
+      <RegularPayments />
       {view.data && !rows.length && <Message text="Nothing this month yet. Add a transaction, or import a bank statement from Settings." />}
       {adding && <TransactionSheet onClose={(changed) => { setAdding(false); if (changed) view.reload(); }} />}
       {budgetFor && (

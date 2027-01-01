@@ -9,6 +9,7 @@ import { share } from '../ui/share';
 import { money, monthName } from '../logic/format';
 import { confirm } from '../ui/confirm';
 import { Button, Card, CategoryIcon, Chips, Field, Message, Row, Screen, Sheet } from '../ui/kit';
+import { useTheme } from '../ui/theme';
 
 type Merchant = { merchant: string; category: string; kind: string; count: number; cents: number };
 type Preview = { found: number; skipped: number; duplicates: number; transfers: number; merchants: Merchant[] };
@@ -24,6 +25,8 @@ export default function SettingsScreen({ email }: { email: string }) {
   const [managing, setManaging] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const { categories, reload } = useSettings();
+  const c = useTheme();
+  const [passwords, setPasswords] = useState<{ current: string; next: string }>();
 
   async function attempt(job: () => Promise<void>) {
     setBusy(true);
@@ -114,6 +117,19 @@ export default function SettingsScreen({ email }: { email: string }) {
     else leave();
   };
 
+  const changePassword = () =>
+    attempt(async () => {
+      await request('PUT', '/v1/me/password', passwords);
+      setPasswords(undefined);
+      setMessage('Password changed. Other devices have been signed out.');
+    });
+  const signOutOthers = () =>
+    confirm('Sign out other devices?', 'Any other phone or browser signed in to this account will need to sign in again.', 'Sign Out', () =>
+      attempt(async () => {
+        const { signedOut } = await request<{ signedOut: number }>('POST', '/v1/auth/logout-others');
+        setMessage(signedOut ? `Signed out of ${signedOut} other device(s).` : 'No other devices were signed in.');
+      }));
+
   const remove = () =>
     confirm('Delete account?', 'This permanently deletes your transactions and budgets from the server.', 'Delete', () =>
       attempt(async () => {
@@ -136,14 +152,28 @@ export default function SettingsScreen({ email }: { email: string }) {
         <Row title="Export for SQL…" onPress={exportSql} />
       </Card>
       <Message text={message} />
-      <Message text={preview || managing ? undefined : error} tone="red" />
+      <Message text={preview || managing || passwords ? undefined : error} tone="red" />
       <Card title="Account">
         <Row first title="Signed in as" detail={email} />
+        <Row title="Change Password…" onPress={() => { setError(''); setPasswords({ current: '', next: '' }); }} />
+        <Row title="Sign Out Other Devices" onPress={signOutOthers} />
         <Row title="Sign Out" onPress={signOut} />
       </Card>
       <Card>
-        <Row first title="Delete Account" color="#D70015" onPress={remove} />
+        <Row first title="Delete Account" color={c.red} onPress={remove} />
       </Card>
+      {passwords && (
+        <Sheet title="Change Password" onClose={() => setPasswords(undefined)}>
+          <View style={{ paddingHorizontal: 16, gap: 12 }}>
+            <Field label="Current password" value={passwords.current} onChangeText={(current) => setPasswords({ ...passwords, current })}
+              secureTextEntry autoComplete="current-password" textContentType="password" autoFocus />
+            <Field label="New password (10 or more characters)" value={passwords.next} onChangeText={(next) => setPasswords({ ...passwords, next })}
+              secureTextEntry autoComplete="new-password" textContentType="newPassword" onSubmitEditing={changePassword} />
+            <Button title="Change Password" onPress={changePassword} busy={busy} />
+            <Message text={error} tone="red" />
+          </View>
+        </Sheet>
+      )}
       {managing && (
         <Sheet title="Categories" onClose={() => setManaging(false)}>
           <View style={{ paddingHorizontal: 16, gap: 10 }}>
