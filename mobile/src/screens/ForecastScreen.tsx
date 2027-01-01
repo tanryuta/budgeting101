@@ -8,7 +8,7 @@ import { backtest, cashFlow, forecastBand, netHistory, series, tripOutflows, wha
 import { toMonths, type Rollup } from '../logic/months';
 import { money, monthName, thisMonth, addMonths } from '../logic/format';
 import { clampPct, pctForAmount } from '../logic/whatif';
-import { Button, Card, Message, Row, Screen, s } from '../ui/kit';
+import { Button, Card, Message, Row, Screen, s, useFieldLook } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
 type Month = { ym: string; income: number; expense: number };
@@ -20,6 +20,7 @@ type Key = (typeof KEYS)[number][0];
 /** A text box that shows `value` until the user is typing in it. */
 function NumberBox({ label, value, onValue, disabled }: { label: string; value: string; onValue: (n: number) => void; disabled?: boolean }) {
   const c = useTheme();
+  const look = useFieldLook();
   const [draft, setDraft] = useState<string>();
   return (
     <TextInput accessibilityLabel={label} editable={!disabled} value={draft ?? value} keyboardType="numbers-and-punctuation"
@@ -29,7 +30,7 @@ function NumberBox({ label, value, onValue, disabled }: { label: string; value: 
         const n = Number(t.replace(/[$,%\s]/g, ''));
         if (t.trim() && Number.isFinite(n)) onValue(n);
       }}
-      style={[s.field, { flex: 1, minWidth: 0, width: 0, color: disabled ? c.sub : c.text, backgroundColor: c.fill, textAlign: 'right' }]} />
+      style={[s.field, look, { flex: 1, minWidth: 0, width: 0, color: disabled ? c.sub : c.text, textAlign: 'right' }]} />
   );
 }
 

@@ -4,15 +4,18 @@ import { ActivityIndicator, FlatList, View } from 'react-native';
 import { cachedGet } from '../data/api';
 import { useSettings } from '../data/useSettings';
 import { dayName, money } from '../logic/format';
-import { CategoryIcon, Chips, Field, IconButton, Message, Row, Screen } from '../ui/kit';
-import { useTheme } from '../ui/theme';
+import { useLook } from '../ui/glass';
+import { CategoryIcon, Chips, Field, IconButton, Message, Row, Screen, useBottomSpace } from '../ui/kit';
 import TransactionSheet, { type Tx } from './TransactionSheet';
 
 type Page = { items: Tx[]; next: string | null };
 const ALL = 'All';
 
 export default function TransactionsScreen() {
-  const c = useTheme();
+  const { c, solid } = useLook();
+  const bottom = useBottomSpace();
+  // Rows are drawn one by one, so the list's glass is a tint on each row rather than one panel.
+  const rowFill = solid ? c.card : c.glass.card;
   const { categories } = useSettings();
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -79,7 +82,7 @@ export default function TransactionsScreen() {
   return (
     <Screen title="Transactions" scroll={false} action={<IconButton icon="add-circle" label="Add transaction" onPress={() => setEditing('new')} />}>
       <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 10 }}>
-        <Field label="Search" value={search} onChangeText={setSearch} autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" style={{ backgroundColor: c.fill }} />
+        <Field label="Search" value={search} onChangeText={setSearch} autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" />
         <Chips options={[ALL, ...categories, 'Income']} value={category} onChange={setCategory} />
       </View>
       <Message text={state.error} tone="red" />
@@ -92,12 +95,12 @@ export default function TransactionsScreen() {
         keyboardDismissMode="on-drag"
         refreshing={false}
         onRefresh={reload}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
         ListEmptyComponent={state.busy ? <ActivityIndicator /> : <Message text="No transactions to show" />}
         ListFooterComponent={next ? <ActivityIndicator style={{ padding: 12 }} /> : undefined}
         renderItem={({ item, index }) => (
-          <View style={{ backgroundColor: c.card, overflow: 'hidden', borderTopLeftRadius: index ? 0 : 14, borderTopRightRadius: index ? 0 : 14,
-            borderBottomLeftRadius: index === items.length - 1 ? 14 : 0, borderBottomRightRadius: index === items.length - 1 ? 14 : 0 }}>
+          <View style={{ backgroundColor: rowFill, overflow: 'hidden', borderTopLeftRadius: index ? 0 : 20, borderTopRightRadius: index ? 0 : 20,
+            borderBottomLeftRadius: index === items.length - 1 ? 20 : 0, borderBottomRightRadius: index === items.length - 1 ? 20 : 0 }}>
             <Row first={index === 0} icon={<CategoryIcon name={item.category} />} title={item.description} detail={`${dayName(item.date)} · ${item.transfer ? 'Transfer, not counted' : item.category}`}
               value={(item.kind === 'income' ? '+' : '') + money(item.cents)} onPress={() => setEditing(item)} />
           </View>

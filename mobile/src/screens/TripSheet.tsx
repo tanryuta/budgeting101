@@ -8,6 +8,7 @@ import { TRIP_LINES, fareRef, fareVerdict, fitFareModel, priceLog, tripCalc, typ
 import { isoDay, longDay, money } from '../logic/format';
 import { confirm } from '../ui/confirm';
 import DateField from '../ui/DateField';
+import { Glass } from '../ui/glass';
 import { Button, Card, Field, Message, Row, Segmented, Sheet } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
@@ -71,11 +72,11 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
           <Field label="From (YVR)" value={t.from} onChangeText={(v) => set({ from: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1, minWidth: 0, width: 0 }} />
           <Field label="To (LAX)" value={t.to} onChangeText={(v) => set({ to: v.toUpperCase() })} maxLength={3} autoCapitalize="characters" style={{ flex: 1, minWidth: 0, width: 0 }} />
         </View>
-        <View style={{ backgroundColor: c.card, borderRadius: 10, overflow: 'hidden' }}>
+        <Glass style={{ borderRadius: 14 }}>
           {/* Moving the departure past the return moves the return with it. */}
           <DateField first label="Leave" value={t.depart} onChange={(depart) => set({ depart, ret: t.ret && depart && t.ret < depart ? depart : t.ret })} />
           <DateField label="Return" value={t.ret} min={t.depart || undefined} onChange={(ret) => set({ ret })} />
-        </View>
+        </Glass>
         <Field label="Travellers" value={typed.people ?? String(t.people)} keyboardType="number-pad"
           onChangeText={(v) => type('people', v, (people) => set({ people: Math.min(99, Math.max(1, people)) }))} />
         <Field label="Saved for it so far ($)" value={shown('saved', t.saved)} keyboardType="decimal-pad" onChangeText={(v) => type('saved', v, (saved) => set({ saved }))} />
@@ -89,7 +90,7 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
               <Text style={{ color: c.text, fontSize: 15, width: 104 }}>{label}</Text>
               {(['p', 'a'] as const).map((k) => (
                 <Field key={k} label={k === 'p' ? 'Plan' : 'Actual'} accessibilityLabel={`${label}, ${k === 'p' ? 'planned' : 'actual'}`}
-                  value={shown(key + k, line[k] ?? 0)} keyboardType="decimal-pad" style={{ flex: 1, minWidth: 0, width: 0, backgroundColor: c.fill, textAlign: 'right' }}
+                  value={shown(key + k, line[k] ?? 0)} keyboardType="decimal-pad" style={{ flex: 1, minWidth: 0, width: 0, textAlign: 'right' }}
                   onChangeText={(v) => type(key + k, v, (n) => set({ lines: { ...t.lines, [key]: { ...line, [k]: n } } }))} />
               ))}
             </View>
@@ -108,7 +109,7 @@ export default function TripSheet({ trip, id, net, onClose }: { trip?: TripData;
         <View style={{ gap: 10 }}>
           <Segmented value={t.rt ? 'round' : 'one'} onChange={(v) => set({ rt: v === 'round' })} options={[{ id: 'round', label: 'Round trip' }, { id: 'one', label: 'One way' }]} />
           <Field label="Quoted price per person ($)" value={shown('quote', t.quote)} keyboardType="decimal-pad"
-            onChangeText={(v) => type('quote', v, (quote) => set({ quote }))} style={{ backgroundColor: c.fill }} />
+            onChangeText={(v) => type('quote', v, (quote) => set({ quote }))} />
           {ref.kind === 'none' ? (
             <Text style={{ color: c.sub }}>Enter two airport codes, such as YVR and LAX, to compare fares.</Text>
           ) : ref.intl ? (
