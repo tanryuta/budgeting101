@@ -11,6 +11,8 @@
 <body>
 <main>
   <h1>Budgeting 101</h1>
+  <!-- Shown when a save fails or another tab has saved since this one loaded (js/storage.js). -->
+  <p class="save-warn" id="saveWarn" role="alert" hidden></p>
 
   <div class="views" id="views" role="tablist" aria-label="Sections">
     <button type="button" class="view-tab" role="tab" id="tab-budget" aria-controls="budget" aria-selected="true">Budget</button>
@@ -194,6 +196,7 @@ python -m scripts.run_queries --db outputs/app.db</code></pre>
 <script src="js/trends.js"></script>
 <script src="js/advisor.js"></script>
 <script src="js/backup.js"></script>
+<script src="js/storage.js"></script>
 <script src="js/sqlexport.js"></script>
 <script src="js/app.js"></script>
 <script src="js/tabs.js"></script>

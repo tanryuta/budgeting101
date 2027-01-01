@@ -42,7 +42,8 @@ const MARKERS = {
   finance: [['/* finance-logic:start'], ['/* finance-logic:end']],
   trends: [['/* trend-logic:start'], ['/* trend-logic:end']],
   advisor: [['/* advisor-logic:start'], ['/* advisor-logic:end']],
-  sqlExport: [['/* sql-export:start'], ['/* sql-export:end']]
+  sqlExport: [['/* sql-export:start'], ['/* sql-export:end']],
+  storage: [['/* storage-logic:start'], ['/* storage-logic:end']]
 };
 
 module.exports = { readApp, between, MARKERS };

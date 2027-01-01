@@ -95,11 +95,59 @@
       return m.id === data.active;
     })[0] || data.months[0];
   data.active = state.id;
-  function save() {
+  // Saving goes through saveState() in js/storage.js, which reports a failed write instead of
+  // hiding it, and refuses to overwrite changes another tab saved after this one loaded.
+  // `saveGen` is the save generation this tab last loaded or wrote; `saveStop` is set once a
+  // conflict is found, so this tab stops saving until the person chooses what to do.
+  var saveGen = readGen(store(), 'budgetWheel') || 0,
+    saveStop = false,
+    saveWarn = document.getElementById('saveWarn');
+  function store() {
     try {
-      localStorage.setItem('budgetWheel', JSON.stringify(data));
-    } catch (e) {}
+      return window.localStorage; // merely reading this property throws when storage is blocked
+    } catch (e) {
+      return null;
+    }
   }
+  function save(force) {
+    if (saveStop && !force) return;
+    var res = saveState(store(), 'budgetWheel', data, saveGen, force);
+    if (res.ok) {
+      saveGen = res.gen;
+      saveStop = false;
+      showSaveProblem(null);
+    } else {
+      if (res.reason === 'conflict') saveStop = true;
+      showSaveProblem(res);
+    }
+    return res;
+  }
+  function showSaveProblem(res) {
+    if (!saveWarn) return;
+    saveWarn.hidden = !res;
+    if (!res) return;
+    saveWarn.innerHTML =
+      '<span>' +
+      esc(saveProblem(res)) +
+      '</span>' +
+      (res.reason === 'conflict'
+        ? ' <button type="button" data-save="reload">Reload</button> <button type="button" data-save="keep">Keep this tab’s version</button>'
+        : '');
+  }
+  if (saveWarn)
+    saveWarn.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-save]');
+      if (!b) return;
+      if (b.getAttribute('data-save') === 'reload') location.reload();
+      else save(true);
+    });
+  // Another tab saving fires a storage event here, so the warning shows before this tab even tries.
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'budgetWheel:gen' && +e.newValue !== saveGen) {
+      saveStop = true;
+      showSaveProblem({ reason: 'conflict', bytes: 0 });
+    }
+  });
   function money(n) {
     // Rounded to the cent first, and `|| 0` turns -0 into 0, so a total that is a hair below zero
     // (or exactly -0) never shows as "$-0".
@@ -3961,10 +4009,10 @@
   });
   restoreBtn.addEventListener('click', function () {
     if (pendingRestore) {
-      try {
-        localStorage.setItem('budgetWheel', JSON.stringify(pendingRestore));
-      } catch (e) {
-        backupSay('This browser would not save the backup, so nothing was changed.');
+      // A restore replaces everything on purpose, so it overwrites whatever another tab saved.
+      var res = saveState(store(), 'budgetWheel', pendingRestore, saveGen, true);
+      if (!res.ok) {
+        backupSay('Nothing was changed. ' + saveProblem(res));
         return;
       }
       location.reload();
