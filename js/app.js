@@ -101,6 +101,9 @@
     } catch (e) {}
   }
   function money(n) {
+    // Rounded to the cent first, and `|| 0` turns -0 into 0, so a total that is a hair below zero
+    // (or exactly -0) never shows as "$-0".
+    n = Math.round(n * 100) / 100 || 0;
     return '$' + n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
   function esc(s) {
@@ -108,10 +111,9 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // Exact to the cent (sumAmts in js/finance.js), so equal totals compare as equal.
   function sum(a) {
-    return a.reduce(function (t, x) {
-      return t + x.amt;
-    }, 0);
+    return sumAmts(a);
   }
 
   // ---------------------------------------------------------------------------
@@ -598,7 +600,10 @@
     var o = {};
     a.forEach(function (x) {
       var c = catOf(x);
-      o[c] = (o[c] || 0) + x.amt;
+      o[c] = (o[c] || 0) + toCents(x.amt);
+    });
+    Object.keys(o).forEach(function (c) {
+      o[c] /= 100;
     });
     return o;
   }
@@ -1592,7 +1597,9 @@
         g = guessWhy(cl);
       if (/\b(refund|return|reversal|erstattung)\b/.test(cl)) o.rf = 1;
       o.n++;
-      o.net += sp;
+      // Net kept in whole cents (o.nc) so a purchase and its exact refund net to 0, not -1e-13.
+      o.nc = (o.nc || 0) + Math.round(sp * 100);
+      o.net = o.nc / 100;
       o.v[g[0]] = (o.v[g[0]] || 0) + 1;
       o.src = o.src || {};
       o.src[g[0]] = g[1];
@@ -2087,7 +2094,7 @@
       var inc = isInc(imp.mer[t.nm]),
         b = by[t.ym] || (by[t.ym] = {}),
         k = (inc ? 'i|' : 'e|') + t.nm;
-      b[k] = (b[k] || 0) + t.sp;
+      b[k] = (b[k] || 0) + Math.round(t.sp * 100); // whole cents
     });
     var yms = Object.keys(by).sort();
     if (!yms.length) return;
@@ -2102,7 +2109,7 @@
       Object.keys(by[ym]).forEach(function (k) {
         var inc = k.charAt(0) === 'i',
           nm = k.slice(2),
-          v = Math.round((inc ? -by[ym][k] : by[ym][k]) * 100) / 100;
+          v = (inc ? -by[ym][k] : by[ym][k]) / 100;
         if (v <= 0) return;
         var list = inc ? mo.income : mo.expenses,
           ex = list.filter(function (x) {
@@ -2698,7 +2705,10 @@
     var o = {};
     state.expenses.forEach(function (x) {
       var c = catOf(x);
-      o[c] = (o[c] || 0) + x.amt;
+      o[c] = (o[c] || 0) + toCents(x.amt);
+    });
+    Object.keys(o).forEach(function (c) {
+      o[c] /= 100;
     });
     return o;
   }

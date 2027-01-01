@@ -5,7 +5,10 @@
  * Loaded before js/app.js, which calls these functions by name. tests/finance.test.js runs this
  * file on its own in a sandbox, so every function here must only use its arguments.
  *
- * Amounts are dollars as plain numbers, rounded to cents with r2() at each output.
+ * Amounts are dollars as plain numbers, rounded to cents with r2() at each output. Sums of amounts
+ * are added up in whole cents (toCents, sumAmts), because adding dollar amounts as binary floating
+ * point leaves round-off that can flip a comparison such as "spending > income". See
+ * docs/decisions.md, decision 1.
  * Months are 'YYYY-MM' strings and days are 'YYYY-MM-DD' strings.
  */
 /* finance-logic:start (pure functions, tested in tests/finance.test.js) */
@@ -16,9 +19,25 @@ function isFixed(cat, over) {
 function r2(n) {
   return Math.round(n * 100) / 100;
 }
+// Whole cents for a dollar amount. An amount typed or imported with two decimals is stored as the
+// nearest binary double (1700.2 is really 1700.2000000000000455), so multiplying by 100 lands
+// within a tiny distance of a whole number and rounding recovers the exact cent count. Integers
+// add exactly up to 2^53 cents (about $90 trillion), so sums in cents carry no round-off at all.
+function toCents(n) {
+  return Math.round((+n || 0) * 100);
+}
+// Exact total of a list of items' `amt`, as dollars. Each item is turned into cents before it is
+// added, so the total is the double nearest the true decimal sum, the same double you get by
+// typing that total. Two totals that are equal to the cent therefore compare as equal.
+function sumAmts(list) {
+  var c = 0;
+  for (var i = 0; i < list.length; i++) c += toCents(list[i].amt);
+  return c / 100;
+}
 // Cash-flow statement for every month in order: inflows, outflows split fixed/variable, net, and a running balance from the opening balance.
 function cashFlow(months, open, catFn, over) {
-  var bal = +open || 0;
+  // Everything is kept in whole cents and turned back into dollars only for output.
+  var bal = toCents(open);
   return months
     .slice()
     .sort(function (a, b) {
@@ -28,33 +47,38 @@ function cashFlow(months, open, catFn, over) {
       var inc = 0,
         out = 0,
         fix = 0,
+        byC = {},
         byCat = {};
       m.income.forEach(function (x) {
-        inc += x.amt;
+        inc += toCents(x.amt);
       });
       m.expenses.forEach(function (x) {
-        var c = catFn(x);
-        out += x.amt;
-        byCat[c] = (byCat[c] || 0) + x.amt;
-        if (isFixed(c, over)) fix += x.amt;
+        var c = catFn(x),
+          v = toCents(x.amt);
+        out += v;
+        byC[c] = (byC[c] || 0) + v;
+        if (isFixed(c, over)) fix += v;
+      });
+      Object.keys(byC).forEach(function (c) {
+        byCat[c] = byC[c] / 100;
       });
       var net = inc - out,
         o = {
           ym: m.ym,
           name: m.name,
           id: m.id,
-          open: r2(bal),
-          inflow: r2(inc),
-          outflow: r2(out),
-          fixed: r2(fix),
-          variable: r2(out - fix),
-          net: r2(net),
+          open: bal / 100,
+          inflow: inc / 100,
+          outflow: out / 100,
+          fixed: fix / 100,
+          variable: (out - fix) / 100,
+          net: net / 100,
           byCat: byCat,
           rate: inc > 0 ? net / inc : null,
           fixedShare: inc > 0 ? fix / inc : null
         };
       bal += net;
-      o.close = r2(bal);
+      o.close = bal / 100;
       return o;
     });
 }
@@ -380,15 +404,9 @@ function netHistory(months, lastYm) {
       return a.ym < b.ym ? -1 : 1;
     })
     .map(function (m) {
-      var inc = 0,
-        exp = 0;
-      m.income.forEach(function (x) {
-        inc += x.amt;
-      });
-      m.expenses.forEach(function (x) {
-        exp += x.amt;
-      });
-      return { ym: m.ym, inc: r2(inc), exp: r2(exp), net: r2(inc - exp) };
+      var inc = toCents(sumAmts(m.income)),
+        exp = toCents(sumAmts(m.expenses));
+      return { ym: m.ym, inc: inc / 100, exp: exp / 100, net: (inc - exp) / 100 };
     });
 }
 
@@ -451,19 +469,20 @@ function whatIf(income, expenses, catFn, rentCat, w) {
     rent = 0,
     other = 0;
   income.forEach(function (x) {
-    inc += x.amt;
+    inc += toCents(x.amt);
   });
   expenses.forEach(function (x) {
-    if (catFn(x) === rentCat) rent += x.amt;
-    else other += x.amt;
+    if (catFn(x) === rentCat) rent += toCents(x.amt);
+    else other += toCents(x.amt);
   });
-  var o = {
-    inc: r2(inc * f(w.inc)),
-    rent: r2(rent * f(w.rent)),
-    other: r2(other * f(w.other))
-  };
-  o.exp = r2(o.rent + o.other);
-  o.net = r2(o.inc - o.exp);
+  // Scaling by a percentage makes fractions of a cent, so each scaled total is rounded to the
+  // cent once, and the totals built from them are added in cents.
+  var ci = Math.round(inc * f(w.inc)),
+    cr = Math.round(rent * f(w.rent)),
+    co = Math.round(other * f(w.other));
+  var o = { inc: ci / 100, rent: cr / 100, other: co / 100 };
+  o.exp = (cr + co) / 100;
+  o.net = (ci - cr - co) / 100;
   o.rate = o.inc > 0 ? o.net / o.inc : null;
   return o;
 }

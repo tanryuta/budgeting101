@@ -25,6 +25,11 @@ function tQuant(table, df, normal) {
 function tr2(n) {
   return Math.round(n * 100) / 100;
 }
+// Whole cents, so monthly totals are added without binary round-off (see toCents in js/finance.js;
+// this file keeps its own copy because the iPhone app loads it on its own).
+function trCents(n) {
+  return Math.round((+n || 0) * 100);
+}
 
 // Each category's spending, total spending and income per month, oldest first. Months after
 // `lastYm` are left out, so nothing is ever fitted on the future, and only the last `win` months
@@ -42,29 +47,34 @@ function monthlyByCategory(months, catFn, lastYm, win) {
   var cats = {},
     totals = {},
     out = { yms: [], income: [], spend: [], cats: cats, order: [] };
+  // Totals are kept in whole cents while adding up, and turned into dollars at the end.
   list.forEach(function (m, i) {
     var inc = 0,
       exp = 0;
     out.yms.push(m.ym);
     m.income.forEach(function (x) {
-      inc += x.amt;
+      inc += trCents(x.amt);
     });
     m.expenses.forEach(function (x) {
-      var c = catFn(x);
+      var c = catFn(x),
+        v = trCents(x.amt);
       if (!cats[c]) {
         cats[c] = [];
         totals[c] = 0;
       }
       while (cats[c].length < i) cats[c].push(0);
-      cats[c][i] = tr2((cats[c][i] || 0) + x.amt);
-      totals[c] += x.amt;
-      exp += x.amt;
+      cats[c][i] = (cats[c][i] || 0) + v;
+      totals[c] += v;
+      exp += v;
     });
-    out.income.push(tr2(inc));
-    out.spend.push(tr2(exp));
+    out.income.push(inc / 100);
+    out.spend.push(exp / 100);
   });
   Object.keys(cats).forEach(function (c) {
     while (cats[c].length < list.length) cats[c].push(0);
+    cats[c] = cats[c].map(function (v) {
+      return v / 100;
+    });
   });
   out.order = Object.keys(cats).sort(function (a, b) {
     return totals[b] - totals[a] || (a < b ? -1 : 1);
