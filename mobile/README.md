@@ -37,7 +37,7 @@ Transparency on, surfaces become solid; with Reduce Motion on, sheets fade inste
 - **Regular payments:** subscriptions and bills found from repeating charges, with the usual amount, the next
   date and the monthly total ([how they are found](../docs/regular-payments.md)).
 - **Transactions:** search, category filter, add and edit, offline queue.
-- **Plan:** cash-flow statement and 12-month forecast with what-if boxes.
+- **Plan:** cash-flow statement and 12-month forecast with what-if boxes, spending trends if they continue (an orange dotted line on the chart), and suggestions. **Ask the AI adviser** has the server ask Claude for suggestions written from your monthly totals; without an API key on the server, the built-in rules answer. [How it works](../docs/trends-and-advice.md).
 - **Trips:** trip budgets and the flight price check.
 - **Settings:** CSV import with a review step; add, rename and remove categories (a renamed category keeps its
   transactions, budget and import rules); backup, restore and SQL export; change password, sign out other

@@ -2465,13 +2465,16 @@
     // Backtest on the months up to the picked one; with 3 or more misses it sizes the likely range.
     var bt = backtest(netHistory(data.months, state.ym), fc.gi, fc.ge),
       band = bt.n >= 3 ? forecastBand(base, bt.rmse) : null;
+    // A third path: spending follows each category's trend (js/trends.js), income as above.
+    var tr = spendingTrends(data.months, catOf, { lastYm: state.ym, budget: FL.budget, now: byCatNow(), h: n }),
+      trendBal = tr.enough ? trendBalance(fc.bal, inc, fc.gi, tr.projected, trips) : null;
     var W = 640,
       H = 260,
       L = 62,
       R = 16,
       T = 16,
       B = 32,
-      all = base.concat(alt, [0, fc.bal]);
+      all = base.concat(alt, trendBal || [], [0, fc.bal]);
     if (band)
       band.forEach(function (b) {
         all.push(b.lo, b.hi);
@@ -2490,7 +2493,7 @@
         '<polyline fill="none" style="stroke:' +
         col +
         '" stroke-width="2.5" ' +
-        (dash ? 'stroke-dasharray="6 4" ' : '') +
+        (dash ? 'stroke-dasharray="' + (dash === true ? '6 4' : dash) + '" ' : '') +
         'points="' +
         a
           .map(function (v, i) {
@@ -2550,7 +2553,8 @@
       .forEach(function (i) {
         s += txt(X(i), H - 10, shortLbl(yms[i]));
       });
-    s += line(base, 'var(--ink)') + line(alt, 'var(--ok)', true);
+    s +=
+      (trendBal ? line(trendBal, 'var(--focus)', '2 5') : '') + line(base, 'var(--ink)') + line(alt, 'var(--ok)', true);
     s +=
       base
         .map(function (v, i) {
@@ -2577,8 +2581,23 @@
           money(Math.round(v)) +
           '</title></rect>';
     });
-    fcView = { n: n, L: L, R: R, W: W, T: T, H: H, B: B, base: base, alt: alt, band: band, yms: yms, X: X, Y: Y };
-    var tipH = band ? 82 : 64;
+    fcView = {
+      n: n,
+      L: L,
+      R: R,
+      W: W,
+      T: T,
+      H: H,
+      B: B,
+      base: base,
+      alt: alt,
+      band: band,
+      trend: trendBal,
+      yms: yms,
+      X: X,
+      Y: Y
+    };
+    var tipH = 64 + (band ? 18 : 0) + (trendBal ? 18 : 0);
     s +=
       '<g id="fcHover" style="display:none;pointer-events:none"><line id="fhL" y1="' +
       T +
@@ -2586,7 +2605,9 @@
       (H - B) +
       '" style="stroke:var(--muted)" stroke-dasharray="3 3"/><circle id="fhB" r="5.5" style="fill:var(--ink)"/><circle id="fhA" r="5.5" style="fill:var(--ok)"/><g id="fhT"><rect width="196" height="' +
       tipH +
-      '" rx="8" style="fill:var(--panel);stroke:var(--line)"/><text id="fh1" x="10" y="19" font-size="12" font-weight="700" style="fill:var(--ink)"></text><text id="fh2" x="10" y="37" font-size="12" style="fill:var(--ink)"></text><text id="fh3" x="10" y="54" font-size="12" style="fill:var(--ok)"></text><text id="fh4" x="10" y="72" font-size="12" style="fill:var(--muted)"></text></g></g>';
+      '" rx="8" style="fill:var(--panel);stroke:var(--line)"/><text id="fh1" x="10" y="19" font-size="12" font-weight="700" style="fill:var(--ink)"></text><text id="fh2" x="10" y="37" font-size="12" style="fill:var(--ink)"></text><text id="fh3" x="10" y="54" font-size="12" style="fill:var(--ok)"></text><text id="fh4" x="10" y="72" font-size="12" style="fill:var(--muted)"></text><text id="fh5" x="10" y="' +
+      (band ? 90 : 72) +
+      '" font-size="12" style="fill:var(--focus)"></text></g></g>';
     out.innerHTML = s;
     var net = inc - exp,
       end = base[n - 1],
@@ -2631,12 +2652,15 @@
       })
       .join('');
     renderBacktest(bt);
+    renderTrends(tr, inc, exp, base, trendBal, yms);
     renderWhatIf(inc, exp, wi, base, alt, neg);
     // The same projection month by month, for exact figures and for readers who can't use the chart.
     document.getElementById('fcTable').innerHTML =
       '<table class="cmp"><tr><th>Month</th><th>Money in</th><th>Money out</th><th>Trips</th><th>Balance</th>' +
       (band ? '<th>Likely range (80%)</th>' : '') +
-      '<th>What-if</th></tr>' +
+      '<th>What-if</th>' +
+      (trendBal ? '<th>Spending if trends continue</th><th>Balance if trends continue</th>' : '') +
+      '</tr>' +
       yms
         .map(function (ym, i) {
           var k = i + 1;
@@ -2655,7 +2679,11 @@
             (band ? '<td>' + m2(Math.round(band[i].lo)) + ' to ' + m2(Math.round(band[i].hi)) + '</td>' : '') +
             '<td>' +
             m2(Math.round(alt[i])) +
-            '</td></tr>'
+            '</td>' +
+            (trendBal
+              ? '<td>' + money(Math.round(tr.projected[i].value)) + '</td><td>' + m2(Math.round(trendBal[i])) + '</td>'
+              : '') +
+            '</tr>'
           );
         })
         .join('') +
@@ -2664,6 +2692,182 @@
   function firstNegative(a) {
     for (var j = 0; j < a.length; j++) if (a[j] < 0) return j;
     return -1;
+  }
+  // The picked month's spending by category, which the forecast repeats.
+  function byCatNow() {
+    var o = {};
+    state.expenses.forEach(function (x) {
+      var c = catOf(x);
+      o[c] = (o[c] || 0) + x.amt;
+    });
+    return o;
+  }
+  // "+$12 a month", "-$5 a month", "no change".
+  function perMonth(v) {
+    var r = Math.round(v);
+    return r === 0 ? 'no change' : (r > 0 ? '+' : '-') + money(Math.abs(r)) + ' a month';
+  }
+  // Spending trends by category, how well trend lines have predicted your months, and suggestions
+  // from js/advisor.js. The figures the suggestions are based on are shown too, exactly as the
+  // iPhone app's AI adviser would send them, so nothing about the advice is hidden.
+  function renderTrends(tr, inc, exp, base, trendBal, yms) {
+    var st = document.getElementById('trStatus'),
+      box = document.getElementById('trTable'),
+      adv = document.getElementById('trAdvice'),
+      bt = document.getElementById('trBacktest'),
+      facts = document.getElementById('trFacts');
+    if (!tr.enough) {
+      st.textContent =
+        'With 3 or more months up to the one you picked, this shows where each category is heading and suggests what to change.';
+      box.innerHTML = adv.innerHTML = bt.innerHTML = facts.textContent = '';
+      return;
+    }
+    var n = tr.h,
+      sp = tr.spend,
+      last = tr.projected[n - 1],
+      neg = firstNegative(trendBal),
+      b1 = sp.backtest;
+    st.innerHTML =
+      'Over your last <b>' +
+      tr.n +
+      ' months</b>, total spending changed by <b>' +
+      perMonth(sp.slope) +
+      '</b>' +
+      (sp.clear
+        ? ', a clear trend.'
+        : ', which is within its normal month-to-month swing, so it may not be a real trend.') +
+      ' If every category keeps its own trend, spending reaches about <b>' +
+      money(Math.round(last.value)) +
+      '</b> a month by ' +
+      esc(ymLabel(yms[n - 1])) +
+      ' (80% range ' +
+      money(Math.round(last.lo)) +
+      ' to ' +
+      money(Math.round(last.hi)) +
+      '), and your balance after ' +
+      n +
+      ' months is <b>' +
+      m2(Math.round(trendBal[n - 1])) +
+      '</b> instead of ' +
+      m2(Math.round(base[n - 1])) +
+      (neg >= 0 ? ', going below $0 in ' + esc(ymLabel(yms[neg])) : '') +
+      '. ' +
+      (b1.n
+        ? 'Tested on your own months, a trend line missed the next month’s spending by <b>' +
+          money(Math.round(b1.mae.trend)) +
+          '</b> on average, against ' +
+          money(Math.round(b1.mae.same)) +
+          ' for “same as last month” and ' +
+          money(Math.round(b1.mae.mean)) +
+          ' for “average so far”' +
+          (b1.best === 'trend'
+            ? ', so trends have been the better guide for you.'
+            : ', so read the trend path as what could happen if habits carry on, not as a prediction.') +
+          (b1.n < 6 ? ' That test covers only ' + b1.n + ' months, so it is a rough check.' : '')
+        : '');
+    box.innerHTML =
+      '<table class="cmp"><tr><th>Category</th><th>Average</th><th>This month</th><th>Trend</th><th>In ' +
+      n +
+      ' months if it continues</th><th>Over ' +
+      n +
+      ' months vs this month</th><th>Budget</th></tr>' +
+      tr.cats
+        .map(function (c) {
+          return (
+            '<tr><td>' +
+            esc(c.cat) +
+            '</td><td>' +
+            money(Math.round(c.avg)) +
+            '</td><td>' +
+            money(Math.round(c.now)) +
+            '</td><td>' +
+            perMonth(c.slope) +
+            (c.direction === 'steady' ? (Math.round(c.slope) ? ' (not clear)' : '') : ', <b>' + c.direction + '</b>') +
+            '</td><td>' +
+            money(Math.round(c.last.value)) +
+            ' <span class="sub">(' +
+            money(Math.round(c.last.lo)) +
+            ' to ' +
+            money(Math.round(c.last.hi)) +
+            ')</span></td><td>' +
+            (Math.round(c.extra) > 0 ? '+' : '') +
+            m2(Math.round(c.extra)) +
+            '</td><td>' +
+            (c.budget === null
+              ? '—'
+              : money(Math.round(c.budget)) +
+                (c.crossesIn === 0
+                  ? ', over now'
+                  : c.crossesIn
+                    ? ', passed in ' + esc(ymLabel(yms[c.crossesIn - 1]))
+                    : '') +
+                (c.overMonths
+                  ? ' <span class="sub">(over in ' + c.overMonths + ' of ' + tr.n + ' months)</span>'
+                  : '')) +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</table>';
+    var b3 = sp.backtest3,
+      rowsOf = function (b, label) {
+        return b.rows
+          .map(function (r) {
+            return (
+              '<tr><td>' +
+              esc(ymLabel(r.ym)) +
+              '</td><td>' +
+              label +
+              '</td><td>' +
+              money(Math.round(r.actual)) +
+              '</td><td>' +
+              money(Math.round(r.trend)) +
+              '</td><td>' +
+              money(Math.round(r.same)) +
+              '</td><td>' +
+              money(Math.round(r.mean)) +
+              '</td></tr>'
+            );
+          })
+          .join('');
+      };
+    bt.innerHTML = b1.n
+      ? '<table class="cmp"><tr><th>Month predicted</th><th>How far ahead</th><th>Actual spending</th><th>Trend line</th><th>Same as last month</th><th>Average so far</th></tr>' +
+        rowsOf(b1, '1 month ahead') +
+        rowsOf(b3, '3 months ahead') +
+        '<tr><th scope="row">Typical miss</th><td>1 month ahead</td><td></td><td>' +
+        money(Math.round(b1.mae.trend)) +
+        '</td><td>' +
+        money(Math.round(b1.mae.same)) +
+        '</td><td>' +
+        money(Math.round(b1.mae.mean)) +
+        '</td></tr>' +
+        (b3.n
+          ? '<tr><th scope="row">Typical miss</th><td>3 months ahead</td><td></td><td>' +
+            money(Math.round(b3.mae.trend)) +
+            '</td><td>' +
+            money(Math.round(b3.mae.same)) +
+            '</td><td>' +
+            money(Math.round(b3.mae.mean)) +
+            '</td></tr>'
+          : '') +
+        '</table>'
+      : '<p class="sub">Needs 4 or more months.</p>';
+    var f = adviceFacts(tr, {
+      ym: state.ym,
+      income: inc,
+      spending: exp,
+      fund: +FL.fund || 0,
+      balanceRepeat: base[n - 1],
+      balanceTrend: trendBal[n - 1],
+      belowZeroTrend: neg >= 0 ? yms[neg] : null
+    });
+    adv.innerHTML = ruleAdvice(f)
+      .map(function (a) {
+        return '<li><b>' + esc(a.title) + '.</b> ' + esc(a.detail) + '</li>';
+      })
+      .join('');
+    facts.textContent = JSON.stringify(f, null, 2);
   }
   // How accurate this kind of forecast has been on your own months, in plain words and as a table.
   function renderBacktest(bt) {
@@ -2828,6 +3032,7 @@
     document.getElementById('fh4').textContent = v.band
       ? 'Likely: ' + m2(Math.round(v.band[i].lo)) + ' to ' + m2(Math.round(v.band[i].hi))
       : '';
+    document.getElementById('fh5').textContent = v.trend ? 'If trends continue: ' + m2(Math.round(v.trend[i])) : '';
   }
   var fcS = document.getElementById('fcSvg');
   fcS.addEventListener('pointermove', fcShow);

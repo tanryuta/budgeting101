@@ -6,9 +6,11 @@ import cors from '@fastify/cors';
 import Fastify, { type FastifyError, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { ZodError } from 'zod';
+import type { Adviser } from './adviser.ts';
 import { sessionUser } from './auth.ts';
 import type { Db } from './db.ts';
 import { notSignedIn } from './errors.ts';
+import { adviceRoutes } from './routes/advice.ts';
 import { authRoutes, bearer } from './routes/auth.ts';
 import { backupRoutes } from './routes/backup.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -36,6 +38,10 @@ export type AppOptions = {
   authLimit?: number;
   /** Statement imports per session per minute. */
   importLimit?: number;
+  /** The AI adviser, or null for rule-based advice only (no API key set). */
+  adviser?: Adviser | null;
+  /** Advice requests per session per hour. */
+  adviceLimit?: number;
   log?: boolean | { level: string };
   /** Set when the server sits behind a proxy or load balancer, so rate limits see the real address. */
   trustProxy?: FastifyServerOptions['trustProxy'];
@@ -90,5 +96,6 @@ export function buildApp(db: Db, opts: AppOptions = {}) {
   importRoutes(app, ctx, opts);
   tripRoutes(app, ctx);
   backupRoutes(app, ctx);
+  adviceRoutes(app, ctx, opts);
   return app;
 }

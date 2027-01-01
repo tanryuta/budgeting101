@@ -139,6 +139,41 @@ spending. `today` is the phone's date (default: the server's), so "next charge" 
 
 How the schedule is recognised: [regular-payments.md](regular-payments.md).
 
+## Trends and advice
+
+### POST /v1/advice
+
+Spending trends and suggestions for the months up to `month`, worked out by the same code as the web
+app's forecast tab (`js/trends.js`, `js/advisor.js`). Body:
+
+```json
+{ "month": "2026-11", "growth": { "income": 2, "expense": 3 }, "ai": true }
+```
+
+`month` is the month the forecast repeats (the phone sends its last full month). `growth` is optional and
+defaults to the Forecast screen's 2% and 3% a year. With `"ai": false`, or when the server has no
+`ANTHROPIC_API_KEY`, the answer is the rule-based advice. Otherwise the figures in `facts` are sent to
+Claude and its reply is checked: a suggestion that quotes a number or names a category not in `facts` is
+dropped, and if none is left the rule-based advice is returned instead.
+
+```json
+{
+  "source": "claude",
+  "model": "claude-opus-5-6",
+  "summary": "Food is the one to watch.",
+  "advice": [{ "title": "Hold food steady", "detail": "…", "category": "Food", "monthly": 42, "yearly": null }],
+  "dropped": 0,
+  "facts": { "months_of_history": 6, "categories": [ … ] }
+}
+```
+
+With `"source": "rules"`, `reason` says why (`not-asked`, `not-configured`, `unavailable`, `stopped`,
+`unreadable` or `failed-checks`), `summary` is null, and each suggestion's `yearly` is the dollars over 12
+months it is about, where there is one. `facts` holds monthly totals by category and figures worked out from
+them, never a transaction, description or merchant; it is exactly what the AI adviser is sent
+([details](trends-and-advice.md#what-the-ai-adviser-is-sent)). 422 with fewer than 3 months of data or no
+transactions in `month`. 429 after 20 requests in an hour from one session.
+
 ## Settings, categories and budgets
 
 ### GET /v1/settings
