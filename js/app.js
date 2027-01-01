@@ -6,7 +6,7 @@
  * owns one part of the page; render() at section 3 redraws them all after any change.
  * Text from the user or from an imported file goes through esc() before it is put into HTML.
  */
-/* global readBackup, series, netHistory, backtest, forecastBand, whatIf, sqlExport, SQL_EXPORT_FILE, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
+/* global readBackup, series, netHistory, backtest, forecastBand, whatIf, whatIfPct, sqlExport, SQL_EXPORT_FILE, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
 (function () {
   // ---------------------------------------------------------------------------
   // 1. Saved data
@@ -2400,8 +2400,14 @@
   FK.forEach(function (k) {
     document.getElementById('fc-' + k).value = fc[k];
   });
+  // Each what-if change has a slider (-50% to +50%) and a number box beside it (-100% to +100%).
+  // The box holds the exact value; the slider follows it, stopping at its end for bigger values.
+  function setWhatIf(k, v) {
+    document.getElementById('wi-' + k).value = v;
+    document.getElementById('wi-' + k + '-n').value = v;
+  }
   WK.forEach(function (k) {
-    document.getElementById('wi-' + k).value = fc.wi[k];
+    setWhatIf(k, fc.wi[k]);
   });
   function m2(n) {
     return (n < 0 ? '-' : '') + money(Math.abs(n));
@@ -2419,8 +2425,7 @@
       fc[k] = isNaN(v) ? 0 : v;
     });
     WK.forEach(function (k) {
-      var v = parseFloat(document.getElementById('wi-' + k).value);
-      fc.wi[k] = isNaN(v) ? 0 : Math.max(-100, Math.min(100, v));
+      fc.wi[k] = whatIfPct(document.getElementById('wi-' + k + '-n').value, fc.wi[k]);
     });
   }
   function forecast() {
@@ -2713,9 +2718,8 @@
       other: money(Math.round(wi.other)) + ' a month'
     };
     WK.forEach(function (k) {
-      var t = pctSigned(fc.wi[k]) + ', ' + labels[k];
-      document.getElementById('wi-' + k + '-o').textContent = t;
-      document.getElementById('wi-' + k).setAttribute('aria-valuetext', t);
+      document.getElementById('wi-' + k + '-o').textContent = labels[k];
+      document.getElementById('wi-' + k).setAttribute('aria-valuetext', pctSigned(fc.wi[k]) + ', ' + labels[k]);
     });
     var fund = +FL.fund || 0,
       rNow = runway(fund, { outflow: exp }).all,
@@ -2753,7 +2757,7 @@
   }
   document.getElementById('wiReset').addEventListener('click', function () {
     WK.forEach(function (k) {
-      document.getElementById('wi-' + k).value = 0;
+      setWhatIf(k, 0);
     });
     forecast();
   });
@@ -2821,7 +2825,20 @@
     if (g) g.style.display = 'none';
   });
   document.addEventListener('input', function (e) {
-    if (e.target.id && (e.target.id.indexOf('fc-') === 0 || e.target.id.indexOf('wi-') === 0)) forecast();
+    var id = e.target.id || '',
+      m = id.match(/^wi-(inc|rent|other)(-n)?$/);
+    // Dragging a slider writes its value into the box; typing in the box moves the slider.
+    if (m && !m[2]) document.getElementById(id + '-n').value = e.target.value;
+    if (m && m[2]) {
+      var v = whatIfPct(e.target.value, null);
+      if (v !== null) document.getElementById('wi-' + m[1]).value = v;
+    }
+    if (id.indexOf('fc-') === 0 || m) forecast();
+  });
+  // When a box is left empty, too big or not a number, show the value the forecast is using.
+  document.addEventListener('change', function (e) {
+    var m = (e.target.id || '').match(/^wi-(inc|rent|other)-n$/);
+    if (m) setWhatIf(m[1], fc.wi[m[1]]);
   });
   // ---------------------------------------------------------------------------
   // 12. Cash flow

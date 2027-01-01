@@ -439,6 +439,14 @@ function forecastBand(base, rmse) {
 }
 
 // ---- What-if ---------------------------------------------------------------------------------
+// A percentage typed in a what-if box: kept between -100 and +100 and rounded to one decimal.
+// Anything that isn't a number yet (an empty box, a lone "-" while typing) returns `fallback`,
+// so the forecast doesn't jump to 0% halfway through typing "-15".
+function whatIfPct(text, fallback) {
+  var v = parseFloat(String(text).replace(',', '.'));
+  if (!isFinite(v)) return fallback;
+  return Math.round(Math.max(-100, Math.min(100, v)) * 10) / 10;
+}
 // Income, rent and other spending scaled by percentages (e.g. -10 means 10% less). `rentCat` is the
 // category whose items count as rent. Returns the month as it would look, with savings rate.
 function whatIf(income, expenses, catFn, rentCat, w) {

@@ -950,9 +950,20 @@ form .cat-sel {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.wi-sliders input[type='range'] {
-  width: 100%;
+.wi-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wi-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
   accent-color: var(--ok);
+}
+.wi-row input[type='number'] {
+  width: 5.5em;
+  font-size: 16px;
+  text-align: right;
 }
 #wiStats {
   margin-top: 12px;
