@@ -40,26 +40,26 @@ function fakeStorage(quotaChars = Infinity) {
   };
 }
 
-test('a normal save writes the data and moves the generation on', () => {
+test('a normal save writes the data and remembers what it wrote', () => {
   const { saveState } = load();
   const s = fakeStorage();
-  const r1 = saveState(s, 'budgetWheel', { months: [1] }, 0);
+  const r1 = saveState(s, 'budgetWheel', { months: [1] }, null);
   assert.equal(r1.ok, true);
-  assert.equal(r1.gen, 1);
+  assert.equal(r1.wrote, true);
   assert.equal(s.getItem('budgetWheel'), '{"months":[1]}');
-  assert.equal(s.getItem('budgetWheel:gen'), '1');
-  const r2 = saveState(s, 'budgetWheel', { months: [1, 2] }, r1.gen);
+  assert.equal(r1.seen, '{"months":[1]}');
+  const r2 = saveState(s, 'budgetWheel', { months: [1, 2] }, r1.seen);
   assert.equal(r2.ok, true);
-  assert.equal(r2.gen, 2);
+  assert.equal(s.getItem('budgetWheel'), '{"months":[1,2]}');
 });
 
 test('two tabs: the second one to save is stopped instead of erasing the first one’s change', () => {
-  const { saveState, readGen } = load();
+  const { saveState } = load();
   const s = fakeStorage();
-  saveState(s, 'budgetWheel', { months: ['original'] }, 0);
-  // Both tabs open the page now and remember generation 1.
-  const tabA = readGen(s, 'budgetWheel'),
-    tabB = readGen(s, 'budgetWheel');
+  saveState(s, 'budgetWheel', { months: ['original'] }, null);
+  // Both tabs open the page now and remember the text they loaded.
+  const tabA = s.getItem('budgetWheel'),
+    tabB = s.getItem('budgetWheel');
   const a = saveState(s, 'budgetWheel', { months: ['original', 'added in A'] }, tabA);
   assert.equal(a.ok, true);
   const b = saveState(s, 'budgetWheel', { months: ['original', 'edited in B'] }, tabB);
@@ -68,26 +68,37 @@ test('two tabs: the second one to save is stopped instead of erasing the first o
   assert.equal(JSON.parse(s.getItem('budgetWheel')).months[1], 'added in A', 'A’s change survives');
 });
 
+test('a tab that rewrites the same data, as the page does when it opens, is not a conflict', () => {
+  const { saveState } = load();
+  const s = fakeStorage();
+  saveState(s, 'budgetWheel', { months: ['x'] }, null);
+  const tabA = s.getItem('budgetWheel');
+  // Tab B opens and saves the same data straight away.
+  const b = saveState(s, 'budgetWheel', { months: ['x'] }, s.getItem('budgetWheel'));
+  assert.equal(b.ok, true);
+  assert.equal(b.wrote, false, 'nothing needed writing');
+  // Tab A's next change still goes through.
+  assert.equal(saveState(s, 'budgetWheel', { months: ['x', 'y'] }, tabA).ok, true);
+});
+
 test('“keep this tab’s version” and a restore overwrite on purpose', () => {
   const { saveState } = load();
   const s = fakeStorage();
-  saveState(s, 'budgetWheel', { v: 'other tab' }, 0);
-  const r = saveState(s, 'budgetWheel', { v: 'this tab' }, 0, true);
+  saveState(s, 'budgetWheel', { v: 'other tab' }, null);
+  const r = saveState(s, 'budgetWheel', { v: 'this tab' }, 'something older', true);
   assert.equal(r.ok, true);
   assert.equal(JSON.parse(s.getItem('budgetWheel')).v, 'this tab');
-  assert.equal(r.gen, 2);
 });
 
 test('a full quota is reported, and what was saved before stays intact', () => {
   const { saveState, saveProblem } = load();
   const s = fakeStorage(200);
-  const ok = saveState(s, 'budgetWheel', { note: 'small' }, 0);
+  const ok = saveState(s, 'budgetWheel', { note: 'small' }, null);
   assert.equal(ok.ok, true);
-  const big = saveState(s, 'budgetWheel', { note: 'x'.repeat(500) }, ok.gen);
+  const big = saveState(s, 'budgetWheel', { note: 'x'.repeat(500) }, ok.seen);
   assert.equal(big.ok, false);
   assert.equal(big.reason, 'full');
   assert.equal(JSON.parse(s.getItem('budgetWheel')).note, 'small');
-  assert.equal(s.getItem('budgetWheel:gen'), '1', 'the generation is unchanged too');
   assert.match(
     saveProblem(big),
     /not saved: this browser’s storage for the page is full \(the budget needs about 1 KB\)/
@@ -106,8 +117,8 @@ test('storage that refuses to be read counts as blocked, not as a conflict', () 
       throw new Error('should not be called');
     }
   };
-  assert.equal(saveState(blocked, 'budgetWheel', {}, 0).reason, 'blocked');
-  assert.equal(saveState(null, 'budgetWheel', {}, 0).reason, 'blocked');
+  assert.equal(saveState(blocked, 'budgetWheel', {}, null).reason, 'blocked');
+  assert.equal(saveState(null, 'budgetWheel', {}, null).reason, 'blocked');
 });
 
 test('storageError names the quota error the way each browser throws it', () => {

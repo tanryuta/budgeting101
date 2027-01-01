@@ -17,8 +17,10 @@
   var EXP_COLORS = ['#7a4fb5', '#b25fb0', '#d9779a', '#e59a62', '#9d7bd6', '#c9a227'];
   var state = { income: [], expenses: [] },
     data = null;
+  var savedText = null; // the text as loaded, so a later save can check nobody else changed it
   try {
-    var saved = JSON.parse(localStorage.getItem('budgetWheel') || 'null');
+    savedText = localStorage.getItem('budgetWheel');
+    var saved = JSON.parse(savedText || 'null');
     if (saved && saved.months && saved.months.length) data = saved;
     else if (saved && saved.income && saved.expenses)
       data = {
@@ -97,9 +99,9 @@
   data.active = state.id;
   // Saving goes through saveState() in js/storage.js, which reports a failed write instead of
   // hiding it, and refuses to overwrite changes another tab saved after this one loaded.
-  // `saveGen` is the save generation this tab last loaded or wrote; `saveStop` is set once a
-  // conflict is found, so this tab stops saving until the person chooses what to do.
-  var saveGen = readGen(store(), 'budgetWheel') || 0,
+  // `saveSeen` is the text this tab last loaded or wrote; `saveStop` is set once a conflict is
+  // found, so this tab stops saving until the person chooses what to do.
+  var saveSeen = savedText,
     saveStop = false,
     saveWarn = document.getElementById('saveWarn');
   function store() {
@@ -111,9 +113,9 @@
   }
   function save(force) {
     if (saveStop && !force) return;
-    var res = saveState(store(), 'budgetWheel', data, saveGen, force);
+    var res = saveState(store(), 'budgetWheel', data, saveSeen, force);
     if (res.ok) {
-      saveGen = res.gen;
+      saveSeen = res.seen;
       saveStop = false;
       showSaveProblem(null);
     } else {
@@ -143,7 +145,7 @@
     });
   // Another tab saving fires a storage event here, so the warning shows before this tab even tries.
   window.addEventListener('storage', function (e) {
-    if (e.key === 'budgetWheel:gen' && +e.newValue !== saveGen) {
+    if (e.key === 'budgetWheel' && e.newValue !== saveSeen && e.newValue !== JSON.stringify(data)) {
       saveStop = true;
       showSaveProblem({ reason: 'conflict', bytes: 0 });
     }
@@ -4019,7 +4021,7 @@
   restoreBtn.addEventListener('click', function () {
     if (pendingRestore) {
       // A restore replaces everything on purpose, so it overwrites whatever another tab saved.
-      var res = saveState(store(), 'budgetWheel', pendingRestore, saveGen, true);
+      var res = saveState(store(), 'budgetWheel', pendingRestore, saveSeen, true);
       if (!res.ok) {
         backupSay('Nothing was changed. ' + saveProblem(res));
         return;

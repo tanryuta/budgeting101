@@ -18,7 +18,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - **Your data stays yours:** saved only in your browser, with a backup you can copy out and restore, checked before it replaces anything.
 - **Money added in whole cents**, so a budget where spending equals income never shows "Over by $0" (floating-point sums did in 18% of random cases).
 - **Saving that can't fail quietly:** a full or blocked browser storage is reported, and two open tabs can't erase each other's edits.
-- **125 automated tests** (116 in Node, 9 in Python) that run against the code as shipped, plus the API's and the iPhone app's own.
+- **126 automated tests** (117 in Node, 9 in Python) that run against the code as shipped, plus the API's and the iPhone app's own.
 - **A decision log** ([docs/decisions.md](docs/decisions.md)) that explains six recent changes, each drawing on one course from my degree: the problem, the options, the trade-offs and the measurements.
 
 ## Contents
@@ -178,7 +178,8 @@ js/tabs.js          The four section tabs
 tests/              Node tests: CSV import, finance maths, money in cents, trends, adviser, tabs, backups,
                     saving, SQL export
 eval/eval.js        Accuracy report on the labelled test set, for any version of the app
-eval/*.js           Measurements behind docs/decisions.md: money rounding, the trend study, import speed
+eval/*.js           Measurements behind docs/decisions.md: money rounding, the trend study, import speed,
+                    and a run of the whole page in a simulated browser (page-smoke.js, needs jsdom)
 testdata/           Five synthetic bank statements, labels and expected totals
 generator/          Seeded generator for the test statements and its merchant list
 tools/              Fare download, sample fares and the script that embeds data in index.html
@@ -210,7 +211,7 @@ See [the decision log](docs/decisions.md) for the measurement scripts in `eval/`
 - `tests/finance.test.js` (22): the backtest (no look-ahead, MAE and RMSE, the leave-one-out check of the range), the likely range's square-root widening, the what-if sliders, the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
 - `tests/trends.test.js` (19): the least-squares line and its t-test against a worked example, the prediction range, no look-ahead in the trend backtest, the trend line winning on a steady rise and losing on noise, budgets, the trend balance matching the forecast when nothing trends; ridge lines against a worked example, the one-standard-error rule, no look-ahead in the choice or in its backtest, a creep being kept (and, with 12 months, kept in its own category only), and a simulation guard that the projection never does worse than the plain line 12 months out.
 - `tests/money.test.js` (7): the zero-based budget that floating point got wrong, 20,000 random budgets against exact integer arithmetic, cash flow, what-if and trend totals to the cent.
-- `tests/storage.test.js` (7): two tabs saving (the second is stopped, the first one's change survives), forced overwrites, a full quota, blocked storage, each browser's quota error, and no direct writes left in the page.
+- `tests/storage.test.js` (8): two tabs saving (the second is stopped, the first one's change survives), a tab rewriting identical data not counting as a conflict, forced overwrites, a full quota, blocked storage, each browser's quota error, and no direct writes left in the page.
 - `tests/advisor.test.js` (9): the figures hold no item names, each suggestion rule, the AI adviser's prompt and schema, and the checks that drop a reply's invented numbers or categories.
 - `tests/tabs.test.js` (5): the tab markup, keyboard behaviour, and which tab opens first.
 - `tests/backup.test.js` (11): which backups are accepted, which are refused and why; CRC-32 against the standard values, backups that match after re-spacing, edited backups flagged, old backups still accepted, and every one-digit change or swap of neighbouring digits caught.

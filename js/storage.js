@@ -10,26 +10,24 @@
  *
  *   2. Two tabs can overwrite each other (a "lost update"). Each tab loads the budget once and
  *      saves its whole copy after every change, so edits made in tab A vanish the next time tab B
- *      saves. Each save now also writes a generation number under KEY + ':gen'. A tab remembers the
- *      generation it loaded or last wrote, and before writing it checks that nobody has written
- *      since; if someone has, it refuses and says so, instead of overwriting. This is optimistic
- *      concurrency control, the same check a database does with a row version.
+ *      saves. A tab now remembers the exact text it last loaded or wrote, and before writing it
+ *      checks that storage still holds that text; if another tab has written something else since,
+ *      it refuses and says so, instead of overwriting. This is optimistic concurrency control: no
+ *      lock, and the rare conflict is detected rather than prevented. Comparing the text itself,
+ *      not a version number, means a tab that rewrites the same data (the page saves once as it
+ *      opens) doesn't count as a change.
  *
- * What it can't do: local storage has no compare-and-swap, so two tabs saving within the same
- * instant can still both pass the check. The window is the time between one getItem and one
+ * What it can't do: local storage has no atomic compare-and-swap, so two tabs saving within the
+ * same instant can still both pass the check. The window is the time between one getItem and one
  * setItem, microseconds, against the minutes-long window before.
  */
 /* storage-logic:start (tested in tests/storage.test.js) */
-function genKey(key) {
-  return key + ':gen';
-}
-
-// The generation now in storage (0 when none was ever written), or null if storage can't be read.
-function readGen(storage, key) {
+// The text stored under `key` now (null when nothing is), or undefined if storage can't be read.
+function readSaved(storage, key) {
   try {
-    return +storage.getItem(genKey(key)) || 0;
+    return storage.getItem(key);
   } catch (e) {
-    return null;
+    return undefined;
   }
 }
 
@@ -46,29 +44,28 @@ function storageError(e) {
   return 'unknown';
 }
 
-// Save `data` under `key` if storage still holds generation `gen` (the one this tab last saw).
-// `force` skips that check, for a restore or for "keep this tab's version".
-// Returns { ok: true, gen, bytes } or { ok: false, reason, gen, bytes } where reason is
-//   'conflict' - another tab saved since this one loaded; nothing was written
+// Save `data` under `key` if storage still holds `seen`, the text this tab last loaded or wrote
+// (null if there was nothing). `force` skips that check, for a restore or "keep this tab's version".
+// Returns { ok: true, seen, bytes, wrote } or { ok: false, reason, bytes } where reason is
+//   'conflict' - another tab saved something else since this one loaded; nothing was written
 //   'full'     - the browser's storage quota is used up; nothing was written
 //   'blocked'  - the browser doesn't allow this page to use storage
 //   'unknown'  - any other error
-function saveState(storage, key, data, gen, force) {
+// `seen` in the answer is the text to pass next time. `wrote` is false when storage already held
+// exactly this text, so nothing needed writing.
+function saveState(storage, key, data, seen, force) {
   var text = JSON.stringify(data),
     bytes = storedBytes(text),
-    now = readGen(storage, key);
-  if (now === null) return { ok: false, reason: 'blocked', gen: gen, bytes: bytes };
-  if (!force && now !== gen) return { ok: false, reason: 'conflict', gen: now, bytes: bytes };
+    now = readSaved(storage, key);
+  if (now === undefined) return { ok: false, reason: 'blocked', bytes: bytes };
+  if (now === text) return { ok: true, seen: text, bytes: bytes, wrote: false };
+  if (!force && now !== seen) return { ok: false, reason: 'conflict', bytes: bytes };
   try {
-    // The data first, then the generation. If the generation write failed after the data write
-    // had succeeded, the next save from this tab would see an old generation and refuse, which
-    // errs on the side of not overwriting.
-    storage.setItem(key, text);
-    storage.setItem(genKey(key), String(now + 1));
+    storage.setItem(key, text); // setItem either stores the whole text or throws and stores nothing
   } catch (e) {
-    return { ok: false, reason: storageError(e), gen: now, bytes: bytes };
+    return { ok: false, reason: storageError(e), bytes: bytes };
   }
-  return { ok: true, gen: now + 1, bytes: bytes };
+  return { ok: true, seen: text, bytes: bytes, wrote: true };
 }
 
 // The sentence the page shows for a failed save.

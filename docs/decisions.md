@@ -16,12 +16,13 @@ This page records six changes made on 1 January 2027, each drawing on one course
 **Reproduce every number here:**
 
 ```
-node --test                                          # 116 Node tests
+node --test                                          # 117 Node tests
 python3 -m unittest discover -s tools -p 'test_*.py' # 9 Python tests
 node eval/money-rounding.js                          # decision 1
 node eval/trend-study.js                             # decision 2 (a few seconds)
 node eval/import-speed.js index.html old/index.html  # decision 5, against a checkout of an older version
 node eval/eval.js index.html                         # categorization accuracy, unchanged at 99.0% / 97.0%
+node eval/page-smoke.js                              # the whole page in a simulated browser (needs jsdom)
 ```
 
 The outputs used in this log are saved in [`eval/results/`](../eval/results/). Timings depend on the machine; the simulations and counts are seeded and come back exactly.
@@ -65,7 +66,7 @@ It is used by the cash-flow statement and running balance, the net history behin
 
 **Trade-offs.** Amounts with more than two decimals are treated as whole cents, which is right for money. Percentage changes in the what-if panel make fractions of a cent, so each scaled total is rounded to the cent once; this matches what the old code showed.
 
-**Evidence after.** `tests/money.test.js` (7 tests): the example above nets to exactly +0; 20,000 random budgets match exact integer arithmetic and net to exactly zero when spending equals income; `toCents` recovers every cent count from 0 to $10,000 in steps of 7 cents. The import's accuracy report is unchanged (99.0% overall, 97.0% holdout, all 15 months exact to the cent).
+**Evidence after.** `tests/money.test.js` (7 tests): the example above nets to exactly +0; 20,000 random budgets match exact integer arithmetic and net to exactly zero when spending equals income; `toCents` recovers every cent count from 0 to $10,000 in steps of 7 cents. The import's accuracy report is unchanged (99.0% overall, 97.0% holdout, all 15 months exact to the cent). Run as a whole page in a simulated browser (`eval/page-smoke.js`), the zero-based month above shows "Over by $0" on the previous version and "Left over $0" on this one.
 
 ---
 
@@ -165,11 +166,12 @@ But the second version's interval score was **worse in 8 of the 10 cases** (for 
 | Merge the two tabs' changes | Rejected: merging a budget item by item needs rules for every kind of edit, and a wrong merge is worse than a clear question. |
 | A lock (one tab writes at a time), for example with the Web Locks API | Rejected: a lock only puts the two writes in order. Tab B still holds the copy it loaded before tab A's change, so when its turn comes it writes that stale copy over A's work. The lost update remains. |
 | Reload the other tab automatically when storage changes | Rejected: it would throw away whatever that tab was in the middle of typing. |
-| **Optimistic concurrency control with a save generation, plus visible errors** | **Chosen.** |
+| **Optimistic concurrency control on the saved text, plus visible errors** | **Chosen.** |
 
 **Choice.** A new file, `js/storage.js`, holds `saveState(storage, key, data, gen, force)`:
 
-- Each save also writes a generation number under `budgetWheel:gen`. A tab remembers the generation it loaded or last wrote. Before writing, it checks that storage still holds that generation; if another tab has written since, it refuses with reason `conflict` and writes nothing. This is the same check a database makes with a row version: no lock, and the rare conflict is detected rather than prevented.
+- A tab remembers the exact text it loaded or last wrote. Before writing, it reads what storage holds now: if that is still its own text, it writes; if it is already exactly the new text, there is nothing to write; if it is anything else, another tab has saved different data, so it refuses with reason `conflict` and writes nothing. This is compare-and-swap done by the application, the same idea as a database's check on a row version: no lock, and the rare conflict is detected rather than prevented.
+- **Why the text and not a version number.** My first version kept a generation number beside the data and bumped it on every save. Running the whole page in a simulated browser (below) showed that the page saves once as it opens, so merely opening a second tab bumped the number and the first tab then reported a conflict that wasn't there. Comparing the text itself ignores a tab that rewrites identical data, and it also removed the second write.
 - The page then stops saving in that tab and offers **Reload** (carry on with the latest) or **Keep this tab's version** (overwrite on purpose). A `storage` event, which browsers fire in every other tab when one tab writes, shows the warning as soon as the other tab saves, before this tab tries.
 - A failed write returns `full`, `blocked` or `unknown`, and the page shows what happened and what to do ("Copy a backup first…"). Browsers name the quota error differently (`QuotaExceededError` with code 22, or Firefox's `NS_ERROR_DOM_QUOTA_REACHED` with 1014); `storageError` recognises both.
 - Restoring a backup goes through the same function with `force`, because a restore is meant to replace everything.
@@ -177,10 +179,12 @@ But the second version's interval score was **worse in 8 of the 10 cases** (for 
 **Trade-offs and limits.**
 
 - Local storage has no compare-and-swap, so two tabs saving in the same instant could both pass the check. The window shrinks from minutes (the whole time a tab is open) to the microseconds between one read and one write.
-- The data and the generation are two separate writes. The data goes first: if the generation write then failed, the tab's next save would see an old generation and refuse, which errs towards not overwriting.
+- Each save reads the whole saved text back to compare it. For a budget of a few hundred kilobytes that is well under a millisecond; it would matter only for data near the browser's quota.
 - The quota message can't say how much room is left, because browsers don't report the local storage quota; it says how big the budget is.
 
-**Evidence.** `tests/storage.test.js` (7 tests) against a fake storage with a quota: two tabs where the second save is refused and the first tab's month survives; a forced overwrite; a full quota that leaves the previous save and its generation intact; storage that can't even be read; each browser's quota error; and a check that no direct `localStorage.setItem` is left in the app. This has not been tried in a real browser with two tabs open.
+**Evidence.** `tests/storage.test.js` (8 tests) against a fake storage with a quota: two tabs where the second save is refused and the first tab's month survives; a tab that rewrites identical data isn't a conflict; a forced overwrite; a full quota that leaves the previous save intact; storage that can't even be read; each browser's quota error; and a check that no direct `localStorage.setItem` is left in the app.
+
+`eval/page-smoke.js` then runs the whole page, every script as the browser loads it, in jsdom (a simulated browser) with storage shared between simulated tabs. It opens two tabs, adds an expense in each, and checks that the first tab's expense survives, the second tab shows the warning with its two buttons, and "Keep this tab's version" saves and clears it; that a storage event from another tab shows the warning; and that a full quota shows "not saved". All 18 of its checks pass. jsdom isn't a real browser, so real quota sizes and real cross-tab events are still untested.
 
 ---
 
@@ -281,6 +285,6 @@ The worst case is slower because remembering answers that are never reused costs
 
 ## What hasn't been checked
 
-- None of this has been run in a real browser or on an iPhone. The web page's logic is tested in Node; the new warning banner, its buttons and the backup messages have only been checked for syntax.
+- None of this has been run in a real browser or on an iPhone. The web page's logic is tested in Node, and the whole page has been run in jsdom, a simulated browser (`eval/page-smoke.js`), which checks the new warning, its buttons, the backup messages and the trend text, but not layout, real storage quotas or real cross-tab events.
 - The iPhone app copies the shared logic (`mobile/src/logic/`, regenerated with `node mobile/scripts/sync-logic.mjs`) and shows the new projection in one sentence on its forecast screen. Its TypeScript and its tests, and the API's, run in GitHub Actions; I didn't run them locally.
 - Timings are from one machine; the simulations and counts are seeded and exact.
