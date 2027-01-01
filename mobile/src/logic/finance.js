@@ -467,6 +467,16 @@ function whatIf(income, expenses, catFn, rentCat, w) {
   o.rate = o.inc > 0 ? o.net / o.inc : null;
   return o;
 }
+// The percentage change that turns `base` into `amount`, unrounded so whatIf() gives the amount back to
+// the cent. A typed amount is taken as it is, however far from `base`; only a negative one becomes
+// nothing (-100%). Returns null when there is no base to scale.
+function pctForAmount(amount, base) {
+  if (!(base > 0) || !isFinite(amount)) return null;
+  return Math.max(-100, (amount / base - 1) * 100);
+}
+function clampPct(p) {
+  return Math.max(-100, Math.min(1000, p));
+}
 /* finance-logic:end */
 
 export { series, netHistory, backtest, forecastBand, whatIf, isFixed, cashFlow, runway, flowNodes, TRIP_LINES, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog };
