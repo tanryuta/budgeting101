@@ -7,7 +7,7 @@ This page records six changes made on 1 January 2027, each drawing on one course
 | # | Change | Course | Result, measured |
 | --- | --- | --- | --- |
 | 1 | [Money is added in whole cents](#1-money-is-added-in-whole-cents) | Numerical Computation for Algebraic Problems (CPSC 302) | A zero-based budget showed "Over by $0" in 18.4% of random cases; now never |
-| 2 | [Spending trends are shrunk by as much as your own months justify](#2-spending-trends-are-shrunk-by-as-much-as-your-own-months-justify) | Applied Machine Learning (CPSC 330) | 12 months out, misses 3% to 81% less than the old trend line in all 10 simulated cases |
+| 2 | [Spending trends are shrunk by as much as your own months justify](#2-spending-trends-are-shrunk-by-as-much-as-your-own-months-justify) | Applied Machine Learning (CPSC 330) | 12 months out, misses 13% to 81% less than the old trend line in all 10 simulated cases |
 | 3 | [Failed saves are shown, and tabs can't erase each other's edits](#3-failed-saves-are-shown-and-tabs-cant-erase-each-others-edits) | Computer Hardware and Operating Systems (CPSC 313) | Two defects fixed that could each lose data without a word |
 | 4 | [Backups carry a CRC-32 check code](#4-backups-carry-a-crc-32-check-code) | Algebra and Coding Theory (MATH 342) | Every one-digit edit and every swap of neighbouring digits in a test backup is caught |
 | 5 | [The import works out each distinct description once](#5-the-import-works-out-each-distinct-description-once) | Algorithm Design and Analysis (CPSC 320) | About 18% faster on typical statements, up to 8% slower in the worst case, linear either way |
@@ -16,7 +16,7 @@ This page records six changes made on 1 January 2027, each drawing on one course
 **Reproduce every number here:**
 
 ```
-node --test                                          # 114 Node tests
+node --test                                          # 116 Node tests
 python3 -m unittest discover -s tools -p 'test_*.py' # 9 Python tests
 node eval/money-rounding.js                          # decision 1
 node eval/trend-study.js                             # decision 2 (a few seconds)
@@ -100,7 +100,7 @@ Because Sxx grows with the cube of the number of months, a fixed λ shrinks less
 **How the choice is made** (`trendErrors`, `pickCandidate`):
 
 1. **Rolling-origin validation.** From each past month with at least 3 months before it, each candidate sees only the months before and predicts 1 and 3 months ahead. An ordinary random k-fold split would let a model "predict" January from March, which a forecast can never do.
-2. **Pooled over categories.** The misses are added up across every category, so the choice rests on many more points than one category has. The cost is that one genuinely trending category among steady ones can be outvoted (see limits).
+2. **Pooled over categories until there is a full year.** With fewer than 12 months, the misses are added up across every category and one choice is made for all, because a single category's handful of months makes its own choice mostly luck. With 12 months (the full window), each category chooses for itself, so one category that really is creeping can keep its trend while the rest stay flat. I measured both ways before deciding: choosing per category with 6 months made 12-month misses up to 21% larger (steady: $132 against $109), while with 12 months it cut them by 10% for creep and 27% for rent rise, for a 4% loss on drift. I didn't tune the switch-over point; 12 is simply the length of the window.
 3. **The one-standard-error rule.** With a handful of scored months, the candidate with the smallest average miss is partly luck, and luck favours the candidates that bend most to the data. So the rule takes the smallest average miss, allows one standard error on top, and picks the most cautious candidate inside that allowance. When I compared the two in the simulation, taking the plain smallest gave 12-month misses up to 2.4 times larger (rent rise, 6 months: $314 against $132).
 4. **No evidence, no trend.** With no month to score yet, it uses "same as last month", which is what the forecast already assumes.
 
@@ -117,22 +117,23 @@ Because Sxx grows with the cube of the number of months, a fixed λ shrinks less
 | Drift | 6 | $196 | $190 | $399 | **$196** |
 | Rent rise | 6 | $136 | $119 | $686 | **$127** |
 | One-offs | 6 | $342 | $266 | $741 | **$266** |
-| Steady | 12 | $131 | $93 | $153 | **$95** |
-| Creep | 12 | $167 | $180 | $174 | **$169** |
-| Drift | 12 | $187 | $198 | $274 | **$204** |
-| Rent rise | 12 | $129 | $117 | $323 | **$134** |
-| One-offs | 12 | $325 | $258 | $438 | **$265** |
+| Steady | 12 | $131 | $93 | $153 | **$97** |
+| Creep | 12 | $167 | $180 | $174 | **$152** |
+| Drift | 12 | $187 | $198 | $274 | **$213** |
+| Rent rise | 12 | $129 | $117 | $323 | **$98** |
+| One-offs | 12 | $325 | $258 | $438 | **$264** |
 
-- **Against the old trend line:** smaller misses in all 10 cases, by 3% (creep, 12 months) to 81% (rent rise, 6 months).
-- **Against the simple baselines:** the tuned projection is never the best by a wide margin, and never far behind: at worst 15% above whichever simple method suited the situation (a test checks it stays within 25% on a smaller run). Each fixed baseline is far worse somewhere: "same as last month" misses 41% more than the average on steady 12-month histories, and the average misses 7% more than the tuned projection on 12-month creep. That robustness is the point, because the app can't know which situation a real household is in.
-- **The 80% range is better overall, though too narrow in two situations.** How often a range holds can be gamed by widening it, so the study also scores each range with the *interval score* (its width, plus 10 times how far the truth fell outside it, the standard scoring rule for an 80% range; lower is better). The new range beats the old line's range in 9 of the 10 cases, for example $545 against $1,609 on steady 6-month histories; the exception is creep with 12 months ($881 against $779). It held 77% to 86% of the time in most cases, but only 54% to 63% 12 months out when spending was creeping or drifting (see limits and the follow-up below).
+- **Against the old trend line:** smaller misses in all 10 cases, by 13% (creep, 12 months) to 81% (rent rise, 6 months).
+- **Against the simple baselines:** with 12 months the tuned projection is the best of all four methods for creep and rent rise, and elsewhere never far behind: at worst 14% above whichever simple method suited the situation (drift, 12 months; a test checks it stays within 25% on a smaller run). Each fixed baseline is far worse somewhere: "same as last month" misses 41% more than the average on steady 12-month histories, and the average misses 18% more than the tuned projection on 12-month creep. That robustness is the point, because the app can't know which situation a real household is in.
+- **The 80% range is better overall, though too narrow in two situations.** How often a range holds can be gamed by widening it, so the study also scores each range with the *interval score* (its width, plus 10 times how far the truth fell outside it, the standard scoring rule for an 80% range; lower is better). The new range beats the old line's range in all 10 cases, for example $545 against $1,609 on steady 6-month histories; the closest is creep with 12 months ($772 against $779). It held 77% to 90% of the time in most cases, but only 53% to 63% 12 months out when spending was creeping or drifting (see limits and the follow-up below).
 - **On the example budget:** the tuned projection missed next month's spending by **$39** on average, against $67 for "same as last month", $75 for the average and $168 for the old line. That covers only 3 test months, so it's a rough check; the simulation is the real evidence.
-- **Cost:** about 2 ms per page render with 15 categories and 24 months on this machine.
+- **Cost:** about 4 ms each time the forecast tab is drawn, with 15 categories and 12 months, on this machine.
 
 **Limits, stated on the page and here.**
 
-- **The 80% range is too narrow when there is a real trend or drift.** In the simulation it held 54% to 63% of the time 12 months out for creep and drift, against 77% to 86% elsewhere (the old line's range held 47% to 85%). The range formula allows for noise and for uncertainty in the slope, but not for the bias that shrinking introduces. An attempt to fix this made the ranges worse overall; see the follow-up below.
-- **Pooling can outvote one trending category.** With one creeping category among five, 6-month histories chose "flat" 93% of the time. Choosing per category would catch more real creeps but rest each choice on a handful of points; I haven't measured that trade yet.
+- **The 80% range is too narrow when there is a real trend or drift.** In the simulation it held 53% to 63% of the time 12 months out for creep and drift, against 77% to 90% elsewhere (the old line's range held 47% to 85%). The range formula allows for noise and for uncertainty in the slope, but not for the bias that shrinking introduces. An attempt to fix this made the ranges worse overall; see the follow-up below.
+- **With under 12 months, pooling can outvote one trending category.** With one creeping category among five, 6-month histories chose "flat" 93% of the time. Per-category choice was worse at that length (above), so this is the price of not being fooled by noise.
+- **The page's own backtest can't test the per-category choice.** It replays the rule at each past month, and every past month has under 12 months before it, so the backtest always shows the pooled choice. The per-category step rests on the simulation alone.
 - **A category can be called rising while its projection stays flat.** The label comes from the t-test, the projection from the pooled choice. The "rising category" suggestion only appears when the projection adds spending, so in that case it doesn't appear; the table still shows the rise.
 - **I tried three selection rules on this same simulation** (smallest miss, and the one-standard-error rule with two orderings of caution) and kept the best. Choosing among rules on the same data that scores them can flatter the winner a little, the same problem this decision avoids inside the app. The margins between the two one-standard-error orderings were small; the gap to the smallest-miss rule was large.
 - **The simulation is mine.** Its situations and noise levels are my assumptions about household spending, not measured from real statements.
@@ -142,7 +143,7 @@ Because Sxx grows with the cube of the number of months, a fixed λ shrinks less
 The obvious fix for the narrow range is to size it from the backtest's own misses, as the 12-month forecast's range is. I tried two versions in `js/trends.js`, each making the range at least as wide as 1.28 times the typical miss k months ahead:
 
 1. **Misses compounding like a random walk** (typical one-month miss × √k). Coverage 12 months out rose to 91% to 100%, and the ranges became about three times as wide. Far too wide for steady spending, whose misses don't grow.
-2. **Misses growing as measured** (the typical 1-month and 3-month misses fit a growth rate, between "no growth" and "growing in step with the months"). Coverage in the creep and drift cases rose from 54%–63% to 65%–70%.
+2. **Misses growing as measured** (the typical 1-month and 3-month misses fit a growth rate, between "no growth" and "growing in step with the months"). Coverage in the creep and drift cases rose from 54%–63% to 65%–70%. (These two tries were measured before the per-category step was added, against the pooled version's numbers.)
 
 But the second version's interval score was **worse in 8 of the 10 cases** (for example $988 against $703 for rent rise with 6 months) and better only for creep and drift with 12 months. The wider ranges cost more everywhere else than the extra hits gained. So it isn't shipped: a range that holds more often by being wider everywhere isn't a better range. The scoring rule caught what coverage alone would have hidden. The study keeps both measures, so the next attempt (for example widening only when the backtest shows misses growing clearly faster than the formula expects) can be judged the same way.
 
@@ -276,7 +277,6 @@ The worst case is slower because remembering answers that are never reused costs
 
 - **HTTP caching (ETag and `If-None-Match`) for the API's report endpoints**, so the iPhone app doesn't download unchanged totals again. A good fit for Internet Computing, but the API's tests need its packages installed and a database, which I didn't set up for this work. It is the strongest next candidate.
 - **A better-targeted fix for the trend range** in the creep and drift cases; the simple calibration was measured and rejected (decision 2, follow-up).
-- **Choosing the trend shrinkage per category** rather than pooled, measured in `eval/trend-study.js` before shipping.
 - **Moving the CSV import off the main thread**, once it can be tested in real browsers from a local file.
 
 ## What hasn't been checked

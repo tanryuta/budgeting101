@@ -148,6 +148,7 @@ function fitLine(y) {
 // Decision 2 in docs/decisions.md has the reasoning and eval/trend-study.js the evidence.
 var TREND_CANDIDATES = ['last', Infinity, 256, 64, 16, 4, 0];
 var TREND_TUNE_H = [1, 3]; // months ahead that the tuning scores, the same two the tab reports
+var TREND_PER_CATEGORY = 12; // months of history from which each category chooses for itself
 
 // A line through y with its slope shrunk by ridge penalty lam (lam = 0 is least squares, Infinity
 // is flat at the mean). x is centred, so the intercept is the mean and is never shrunk: only the
@@ -423,9 +424,14 @@ function spendingTrends(months, catFn, o) {
     choice;
   tune.rows = trendErrors(tune.series, n);
   choice = pickCandidate(tune.rows, n);
+  // With a full window of months, each category has enough history to choose for itself, which
+  // lets one category that really is creeping keep its trend while the rest stay flat. With fewer,
+  // its own choice is mostly luck, and the pooled one does better (eval/trend-study.js).
+  var perCat = n >= TREND_PER_CATEGORY;
   res.model = {
     cand: choice.cand === Infinity ? 'flat' : choice.cand,
-    name: candidateName(choice.cand, n),
+    name: perCat ? 'a separate choice for each category' : candidateName(choice.cand, n),
+    perCategory: perCat,
     shrink: choice.cand === 'last' ? 0 : ridgeLine(d.spend, choice.cand).shrink,
     scored: choice.scored,
     candidates: TREND_CANDIDATES.map(function (c, g) {
@@ -436,7 +442,8 @@ function spendingTrends(months, catFn, o) {
   for (var k = 0; k < h; k++) proj.push(0);
   d.order.forEach(function (c) {
     var y = d.cats[c],
-      line = candidateLine(y, choice.cand),
+      own = perCat ? pickCandidate(trendErrors([y], n), n).cand : choice.cand,
+      line = candidateLine(y, own),
       tf = { points: [] },
       f = fitLine(y),
       cur = hasNow ? +now[c] || 0 : y[n - 1],
@@ -469,6 +476,7 @@ function spendingTrends(months, catFn, o) {
       now: tr2(cur),
       slope: tr2(f.slope),
       slopeUsed: tr2(line.slope),
+      model: candidateName(own, n),
       slopePct: avg > 0 ? f.slope / avg : null,
       t: isFinite(f.t) ? Math.round(f.t * 100) / 100 : f.t > 0 ? 99 : -99,
       clear: f.clear,

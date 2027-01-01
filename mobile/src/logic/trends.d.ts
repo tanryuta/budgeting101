@@ -2,7 +2,7 @@ import type { Item, MonthInput } from './finance';
 
 export type TrendPoint = { k: number; value: number; lo: number; hi: number };
 export type CategoryTrend = {
-  cat: string; avg: number; now: number; slope: number; slopeUsed: number; slopePct: number | null; t: number; clear: boolean;
+  cat: string; avg: number; now: number; slope: number; slopeUsed: number; model: string; slopePct: number | null; t: number; clear: boolean;
   direction: 'rising' | 'falling' | 'steady'; last: TrendPoint; extra: number;
   budget: number | null; overMonths: number | null; crossesIn: number | null;
 };
@@ -13,7 +13,7 @@ type Backtest = {
 };
 /** How much of each trend the projection keeps, chosen on the user's own months (js/trends.js, pickCandidate). */
 export type TrendModel = {
-  cand: 'last' | 'flat' | number; name: string; shrink: number; scored: number;
+  cand: 'last' | 'flat' | number; name: string; perCategory: boolean; shrink: number; scored: number;
   candidates: { name: string; mae: number | null }[];
 };
 export type SpendingTrends = {

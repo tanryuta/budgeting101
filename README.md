@@ -18,7 +18,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - **Your data stays yours:** saved only in your browser, with a backup you can copy out and restore, checked before it replaces anything.
 - **Money added in whole cents**, so a budget where spending equals income never shows "Over by $0" (floating-point sums did in 18% of random cases).
 - **Saving that can't fail quietly:** a full or blocked browser storage is reported, and two open tabs can't erase each other's edits.
-- **123 automated tests** (114 in Node, 9 in Python) that run against the code as shipped, plus the API's and the iPhone app's own.
+- **125 automated tests** (116 in Node, 9 in Python) that run against the code as shipped, plus the API's and the iPhone app's own.
 - **A decision log** ([docs/decisions.md](docs/decisions.md)) that explains six recent changes, each drawing on one course from my degree: the problem, the options, the trade-offs and the measurements.
 
 ## Contents
@@ -208,7 +208,7 @@ See [the decision log](docs/decisions.md) for the measurement scripts in `eval/`
 
 - `tests/csv-import.test.js` (30 tests): parsing, the cleaning decisions, categorization, and a regression guard that fails if accuracy on the labelled test set drops below 95% overall or 90% on holdout merchants.
 - `tests/finance.test.js` (22): the backtest (no look-ahead, MAE and RMSE, the leave-one-out check of the range), the likely range's square-root widening, the what-if sliders, the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
-- `tests/trends.test.js` (17): the least-squares line and its t-test against a worked example, the prediction range, no look-ahead in the trend backtest, the trend line winning on a steady rise and losing on noise, budgets, the trend balance matching the forecast when nothing trends; ridge lines against a worked example, the one-standard-error rule, no look-ahead in the choice or in its backtest, a creep being kept, and a simulation guard that the projection never does worse than the plain line 12 months out.
+- `tests/trends.test.js` (19): the least-squares line and its t-test against a worked example, the prediction range, no look-ahead in the trend backtest, the trend line winning on a steady rise and losing on noise, budgets, the trend balance matching the forecast when nothing trends; ridge lines against a worked example, the one-standard-error rule, no look-ahead in the choice or in its backtest, a creep being kept (and, with 12 months, kept in its own category only), and a simulation guard that the projection never does worse than the plain line 12 months out.
 - `tests/money.test.js` (7): the zero-based budget that floating point got wrong, 20,000 random budgets against exact integer arithmetic, cash flow, what-if and trend totals to the cent.
 - `tests/storage.test.js` (7): two tabs saving (the second is stopped, the first one's change survives), forced overwrites, a full quota, blocked storage, each browser's quota error, and no direct writes left in the page.
 - `tests/advisor.test.js` (9): the figures hold no item names, each suggestion rule, the AI adviser's prompt and schema, and the checks that drop a reply's invented numbers or categories.
@@ -240,7 +240,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 - Duplicate removal can drop genuinely repeated purchases; it can be switched off.
 - One currency, no conversion and no multiple accounts. Importing a chequing account and the card it pays counts the card spending once on the card and again as the card payment.
 - The forecast repeats one month; it doesn't know about one-off bills, irregular income, interest or tax.
-- Spending trends are straight lines through at most 12 months, so seasonal spending can look like a trend, and with a few months the ranges are wide. The trend's 80% range is too narrow when spending really is creeping or drifting (it held 54% to 63% of the time in the simulation). See [the limits](docs/trends-and-advice.md#limits).
+- Spending trends are straight lines through at most 12 months, so seasonal spending can look like a trend, and with a few months the ranges are wide. The trend's 80% range is too narrow when spending really is creeping or drifting (it held 53% to 63% of the time in the simulation). See [the limits](docs/trends-and-advice.md#limits).
 - Two tabs saving in the very same instant can still both pass the save check: browser storage has no atomic compare-and-swap.
 - The AI adviser's checks catch numbers and categories that aren't in your figures; they can't judge whether advice built from real numbers is wise. It is general budgeting guidance, not financial advice.
 - The likely range assumes month-to-month misses are independent and centred on zero. A steady trend breaks that, and with only a few months of history one unusual month can widen the band a lot. The leave-one-out count shows how well it has held up, but on 4 to 6 months it is a rough check.

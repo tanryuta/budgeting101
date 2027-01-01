@@ -272,3 +272,31 @@ test('simulation: the tuned projection never does worse than the plain trend lin
     }
   }
 });
+
+test('with 12 months, a creeping category keeps its trend while steady ones stay flat', () => {
+  const { spendingTrends } = load();
+  const wobble = (base, amp) => Array.from({ length: 12 }, (_, i) => base + amp * Math.sin(i * 2.1));
+  const cols = {
+    Food: Array.from({ length: 12 }, (_, i) => 400 + 30 * i + 10 * Math.sin(i * 1.7)),
+    Transport: wobble(250, 60),
+    Shopping: wobble(200, 90),
+    Fun: wobble(150, 50),
+    Rent: Array(12).fill(1500)
+  };
+  const t = spendingTrends(monthsOf(cols, 5000), cat, {});
+  assert.equal(t.model.perCategory, true);
+  const by = Object.fromEntries(t.cats.map((c) => [c.cat, c]));
+  assert.ok(by.Food.slopeUsed > 20, `Food kept ${by.Food.slopeUsed} of a $30 a month rise (${by.Food.model})`);
+  for (const c of ['Transport', 'Shopping', 'Fun']) assert.ok(Math.abs(by[c].slopeUsed) < 5, `${c}: ${by[c].model}`);
+});
+
+test('with fewer than 12 months, one pooled choice is used for every category', () => {
+  const { spendingTrends } = load();
+  const t = spendingTrends(
+    monthsOf({ Food: [500, 520, 480, 530, 510, 540, 505, 525], Rent: Array(8).fill(1500) }, 3000),
+    cat,
+    {}
+  );
+  assert.equal(t.model.perCategory, false);
+  assert.equal(new Set(t.cats.map((c) => c.model)).size, 1);
+});

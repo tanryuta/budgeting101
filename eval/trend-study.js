@@ -107,8 +107,11 @@ function study(known, n) {
         t = spendingTrends(months, (x) => x.cat, { h: 12 }),
         totals = months.map((_, m) => actual(m)),
         mean = totals.reduce((a, b) => a + b, 0) / known;
-      picks[t.model.name.replace(/, \d+% of its slope kept/, ', shrunk')] =
-        (picks[t.model.name.replace(/, \d+% of its slope kept/, ', shrunk')] || 0) + 1;
+      // Which candidate was used: one pooled choice, or with a full window one per category.
+      (t.model.perCategory ? t.cats.map((c) => c.model) : [t.model.name]).forEach((name) => {
+        const key = name.replace(/, \d+% of its slope kept/, ', shrunk');
+        picks[key] = (picks[key] || 0) + 1;
+      });
       // The old projection: every category's least-squares line, never below $0, added up; and its
       // range from the total's own least-squares line, as the app had it.
       const lines = h.map((c) => fitLine(c.y.slice(0, known))),
@@ -185,7 +188,7 @@ function show(known, res) {
         ('$' + o.width12).padStart(14)
     );
   });
-  console.log('  Chosen candidate (share of households):');
+  console.log('  Chosen candidate (share of households; with 12 months, share of categories):');
   Object.entries(res).forEach(([sit, o]) => {
     const tot = Object.values(o.picks).reduce((a, b) => a + b, 0);
     console.log(

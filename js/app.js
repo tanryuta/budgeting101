@@ -2804,9 +2804,11 @@
       ' Projected with <b>' +
       esc(tr.model.name) +
       '</b>' +
-      (tr.model.scored
-        ? ' (the most cautious choice that has predicted your own months about as well as the best)'
-        : ' (there are no past months to test on yet, so no trend is assumed)') +
+      (tr.model.perCategory
+        ? ' (for each category, the most cautious choice that has predicted its own months about as well as the best)'
+        : tr.model.scored
+          ? ' (the most cautious choice that has predicted your own months about as well as the best)'
+          : ' (there are no past months to test on yet, so no trend is assumed)') +
       ', spending reaches about <b>' +
       money(Math.round(last.value)) +
       '</b> a month by ' +
@@ -2855,7 +2857,7 @@
             perMonth(c.slope) +
             (c.direction === 'steady' ? (Math.round(c.slope) ? ' (not clear)' : '') : ', <b>' + c.direction + '</b>') +
             (Math.round(c.slopeUsed) !== Math.round(c.slope)
-              ? ' <span class="sub">(projection uses ' + perMonth(c.slopeUsed) + ')</span>'
+              ? ' <span class="sub">(projection uses ' + perMonth(c.slopeUsed) + ': ' + esc(c.model) + ')</span>'
               : '') +
             '</td><td>' +
             money(Math.round(c.last.value)) +
