@@ -2,17 +2,27 @@ import Slider from '@react-native-community/slider';
 import { useState, type ReactNode } from 'react';
 import { Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Polygon, Polyline, Rect } from 'react-native-svg';
+import { request } from '../data/api';
 import { useLoad } from '../data/useLoad';
 import { useSettings } from '../data/useSettings';
 import { backtest, cashFlow, forecastBand, netHistory, series, tripOutflows, whatIf, type TripData } from '../logic/finance';
+import { adviceFacts, ruleAdvice } from '../logic/advisor';
 import { toMonths, type Rollup } from '../logic/months';
+import { spendingTrends, trendBalance } from '../logic/trends';
 import { money, monthName, thisMonth, addMonths } from '../logic/format';
 import { clampPct, pctForAmount } from '../logic/whatif';
 import { Button, Card, Message, Row, Screen, s, useFieldLook } from '../ui/kit';
 import { useTheme } from '../ui/theme';
 
 type Month = { ym: string; income: number; expense: number };
-type Summary = { categories: { kind: string; category: string; cents: number }[] };
+type Summary = { categories: { kind: string; category: string; cents: number }[]; budgets: { category: string; cents: number }[] };
+type Tip = { title: string; detail: string; category: string | null };
+/** POST /v1/advice: Claude's checked suggestions, or the rules when the server has no key or the reply failed its checks. */
+type AiAdvice = { source: 'claude' | 'rules'; reason?: string; summary: string | null; advice: Tip[] };
+const WHY_RULES: Record<string, string> = {
+  'not-configured': 'The server has no AI key set up, so these come from the built-in rules.',
+  unavailable: "The AI adviser couldn't be reached, so these come from the built-in rules.",
+};
 const GROWTH = { income: 2, expense: 3 }; // yearly %, the web app's defaults
 const KEYS = [['inc', 'Income'], ['rent', 'Rent & fees'], ['other', 'Other spending']] as const;
 type Key = (typeof KEYS)[number][0];
@@ -38,6 +48,7 @@ export default function ForecastScreen({ above }: { above?: ReactNode }) {
   const c = useTheme();
   const width = Math.min(useWindowDimensions().width, 500) - 64;
   const [change, setChange] = useState({ inc: 0, rent: 0, other: 0 });
+  const [ai, setAi] = useState<{ busy?: boolean; result?: AiAdvice; error?: string; month?: string }>({});
   const history = useLoad<{ months: Month[] }>('/v1/months?last=24');
   // Forecast from the last full month if there is one, since this month is usually incomplete.
   const months = history.data?.months ?? [];
@@ -71,8 +82,31 @@ export default function ForecastScreen({ above }: { above?: ReactNode }) {
   const hist = netHistory((full.length ? full : months).map((m) => ({ ym: m.ym, income: [{ amt: m.income / 100 }], expenses: [{ amt: m.expense / 100 }] })));
   const test = backtest(hist, GROWTH.income, GROWTH.expense);
   const band = test.n >= 3 ? forecastBand(plan, test.rmse!) : null;
+  // If spending keeps following each category's trend (js/trends.js), with income as above.
+  const budget = Object.fromEntries((detail.data.budgets ?? []).map((b) => [b.category, b.cents / 100]));
+  const nowByCat = Object.fromEntries(expenses.map((e) => [e.cat, e.amt]));
+  const trends = spendingTrends(toMonths(rollup.data?.rows ?? []), (x) => x.cat!, { lastYm: base.ym, budget, now: nowByCat, h: 12 });
+  const trendPath = trends.enough && trends.projected ? trendBalance(start, now.inc, GROWTH.income, trends.projected, oneOff) : null;
+  const below = trendPath ? trendPath.findIndex((v) => v < 0) : -1;
+  const tips: Tip[] = trendPath
+    ? ruleAdvice(adviceFacts(trends, {
+        ym: base.ym, income: now.inc, spending: now.exp, fund: settings.fund, balanceRepeat: plan[11], balanceTrend: trendPath[11],
+        belowZeroTrend: below >= 0 ? addMonths(base.ym, below + 1) : null,
+      }))
+    : [];
+  const shown = ai.month === base.ym ? ai.result : undefined;
+  async function askAi() {
+    setAi({ busy: true, month: base!.ym });
+    try {
+      // The AI answer can take a while, so wait up to 90 seconds rather than the usual 10.
+      const result = await request<AiAdvice>('POST', '/v1/advice', { month: base!.ym, growth: GROWTH }, 90_000);
+      setAi({ result, month: base!.ym });
+    } catch (e) {
+      setAi({ error: (e as Error).message, month: base!.ym });
+    }
+  }
 
-  const all = [0, ...plan, ...alt, ...(band ?? []).flatMap((b) => [b.lo, b.hi])];
+  const all = [0, ...plan, ...alt, ...(trendPath ?? []), ...(band ?? []).flatMap((b) => [b.lo, b.hi])];
   const min = Math.min(...all), max = Math.max(...all, min + 1);
   const H = 160;
   const x = (i: number) => (i / 11) * width;
@@ -94,8 +128,9 @@ export default function ForecastScreen({ above }: { above?: ReactNode }) {
           <Line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke={c.line} />
           <Polyline fill="none" stroke={c.blue} strokeWidth={3} points={points(plan)} />
           <Polyline fill="none" stroke={c.green} strokeWidth={2.5} strokeDasharray="6 5" points={points(alt)} />
+          {trendPath && <Polyline fill="none" stroke={c.orange} strokeWidth={2.5} strokeDasharray="2 5" points={points(trendPath)} />}
         </Svg>
-        <Text style={{ color: c.sub, fontSize: 13 }}>Blue: as you are now. Green dashes: what-if.{band ? ' Shading: likely range.' : ''}</Text>
+        <Text style={{ color: c.sub, fontSize: 13 }}>Blue: as you are now. Green dashes: what-if.{trendPath ? ' Orange dots: if spending trends continue.' : ''}{band ? ' Shading: likely range.' : ''}</Text>
       </Card>
 
       <Card title="What if" padded note="Nothing here changes your transactions.">
@@ -115,6 +150,31 @@ export default function ForecastScreen({ above }: { above?: ReactNode }) {
         ))}
         <Button title="Reset" kind="plain" onPress={() => setChange({ inc: 0, rent: 0, other: 0 })} />
       </Card>
+
+      {trends.enough && trends.spend && trendPath && (
+        <Card title="If spending trends continue"
+          note={`Each category's last ${trends.n} months carried on as a straight line. On your past months a trend line missed next month's spending by ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.trend) : 'n/a'} on average, against ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.same) : 'n/a'} for "same as last month".`}>
+          <Row first title="Spending in a year" value={dollars(trends.projected![11].value)} detail={`Now ${dollars(now.exp)}. ${trends.spend.clear ? 'A clear trend.' : 'Within normal month-to-month swings.'}`} />
+          <Row title="Balance in a year" value={dollars(trendPath[11])} detail={below >= 0 ? `Goes below $0 in ${monthName(addMonths(base.ym, below + 1))}` : `Instead of ${dollars(plan[11])}`} />
+          {trends.cats.filter((t) => t.direction !== 'steady').map((t) => (
+            <Row key={t.cat} title={t.cat} value={`${t.slope > 0 ? '+' : ''}${dollars(t.slope)}/mo`} detail={`${t.direction}, about ${dollars(t.last.value)} a month in a year`} />
+          ))}
+        </Card>
+      )}
+
+      {tips.length > 0 && (
+        <Card title="Suggestions" note={shown?.source === 'claude'
+          ? 'Written by Claude from your monthly totals and checked against them. General budgeting ideas, not financial advice.'
+          : 'Your monthly totals by category (no transactions or descriptions) are sent to Claude through your server when you ask. General budgeting ideas, not financial advice.'}>
+          {shown?.summary ? <Row first title={shown.summary} /> : null}
+          {(shown?.advice ?? tips).map((t, i) => <Row key={t.title} first={i === 0 && !shown?.summary} title={t.title} detail={t.detail} />)}
+          <View style={{ padding: 12 }}>
+            <Message text={ai.month === base.ym ? ai.error : undefined} tone="red" />
+            <Message text={shown?.source === 'rules' ? (shown.reason && WHY_RULES[shown.reason]) ?? 'The AI reply did not pass its checks, so these come from the built-in rules.' : undefined} />
+            {shown?.source !== 'claude' && <Button title="Ask the AI adviser" busy={ai.busy} onPress={askAi} />}
+          </View>
+        </Card>
+      )}
 
       <Card title="Monthly net">
         <Row first title="Now" value={dollars(now.net)} />

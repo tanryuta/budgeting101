@@ -11,10 +11,12 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - **Measured categorization:** 99.0% of 572 labelled transactions get the right category, and 97.0% on merchants held out from tuning. The test statements are synthetic, so expect lower on real data; see [how it was measured](docs/csv-import.md#measured-accuracy-version-2).
 - **A forecast that says how sure it is:** a shaded 80% range around the 12-month projection, sized from how far the same forecast was off on your own past months, with that backtest shown month by month.
 - **What-if sliders** for income, rent and other spending that update savings rate, emergency-fund runway and the forecast as you drag.
+- **Spending trends, tested before they're trusted:** each category's recent months as a least-squares line with a significance test and an 80% prediction range, the balance if every trend continues, and a backtest against "same as last month" and "average so far" that says plainly when the trend line has been the worse guide.
+- **Suggestions you can check:** rule-based advice that quotes the figures it rests on, and in the iPhone app an optional AI adviser (Claude) that is sent only monthly totals by category and whose reply is checked number by number before it is shown.
 - **Export to SQL:** one button saves your months as a CSV that the companion [budgeting101-sql](https://github.com/tanryuta/budgeting101-sql-analysis) project loads, checks and analyses with your categories.
 - **Finance laid out like a statement:** opening and closing balances that carry across months, fixed vs variable costs, budget vs actual with signed variance, savings rate and emergency-fund runway.
 - **Your data stays yours:** saved only in your browser, with a backup you can copy out and restore, checked before it replaces anything.
-- **70 automated tests** (68 in Node, 2 in Python) that run against the code as shipped.
+- **88 automated tests** (86 in Node, 2 in Python) that run against the code as shipped, plus the API's and the iPhone app's own.
 
 ## Contents
 
@@ -29,7 +31,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - [Known limitations](#known-limitations)
 - [Version history](#version-history)
 
-Detailed docs: [The finance behind each tab](docs/finance.md) · [CSV import and cleaning](docs/csv-import.md) · [Flight price check](docs/flight-prices.md) · [API reference](docs/api.md) · [Regular payments](docs/regular-payments.md) · [The iPhone app's glass look](docs/glass-design.md)
+Detailed docs: [The finance behind each tab](docs/finance.md) · [Spending trends and money advice](docs/trends-and-advice.md) · [CSV import and cleaning](docs/csv-import.md) · [Flight price check](docs/flight-prices.md) · [API reference](docs/api.md) · [Regular payments](docs/regular-payments.md) · [The iPhone app's glass look](docs/glass-design.md)
 
 ## The four tabs
 
@@ -70,6 +72,8 @@ Your projected balance at the end of each of the next 12 months, if the picked m
 - **Backtest:** the same "next month looks like this month" forecast replayed on your past months. The tab says how far off it was on average (for the example budget, $186 a month), shows each month's forecast, actual and miss, and checks the range by leaving each month out in turn and seeing whether it still lands inside.
 - **What-if panel:** sliders for income, rent and other spending (−50% to +50%), each with boxes for an exact percentage or monthly amount, update the dashed what-if line, monthly net, savings rate, emergency-fund runway and the first month below $0 as you drag, side by side with today's numbers.
 - Planned trips are taken out in their departure month, and a red dot marks the first month the balance would go negative.
+- **If your spending trends continue:** each category's trend over your last 12 months (or fewer), called rising or falling only when it is larger than the category's normal swing, where it leads in 12 months with an 80% range, how much it adds to what the forecast assumes, and when it passes its budget. A dotted line on the chart shows the balance if every trend continues. A backtest compares the trend line with "same as last month" and "average so far" on your own months; on the example budget the trend line is the worst of the three ($168 a month off, against $67), and the tab says so.
+- **Suggestions:** up to five, from fixed rules (a rising category, a budget that is always missed or always beaten, a low savings rate, a small emergency fund, a balance heading below $0), each quoting the figures it uses. The exact figures are shown underneath. See [how the trends and suggestions work](docs/trends-and-advice.md).
 - The same projection is listed month by month in a table under the chart.
 - Once an opening balance is set on the Cash flow tab, the forecast offers to start from that tab's closing balance, so both tabs tell the same story.
 
@@ -82,6 +86,7 @@ Every formula, and the assumptions behind the range, is written out in [The fina
 | Your budget, trips and settings | Stored only in your browser's local storage under the key `budgetWheel`. Nothing is sent anywhere. Clearing site data deletes it, so use **Back up or restore your data** at the bottom of any tab to keep a copy. |
 | A new, empty budget | Starts with six example months (Salary $3,200, Rent $1,500 and so on, with groceries and side income that vary) and a $6,000 emergency fund, so the charts, the forecast range and its backtest have something to show. All made up; edit or remove them. |
 | Imported statements | Read in the browser; the file never leaves your device. |
+| AI adviser (iPhone app only) | When you tap **Ask the AI adviser**, your server sends your monthly totals by category and the figures worked out from them (no transactions, descriptions or merchants) to the Claude API. [What is sent](docs/trends-and-advice.md#what-the-ai-adviser-is-sent). The web page never sends anything. |
 | "Try a sample statement" and the test set in `testdata/` | Synthetic statements generated by `generator/generate.js` from a list of 119 well-known merchants. No real personal data. |
 | Flight fares in the shipped app | **Sample fares, not real prices**, generated by `tools/make_sample_fares.py` in the same shape as the U.S. DOT data. The app labels them as sample wherever they're used. Run `tools/fetch_fares.py` to replace them with real DOT averages. |
 | Airports | A hand-entered list of major airports with approximate coordinates, used only to measure distance. |
@@ -158,6 +163,8 @@ index.html          Page markup and the embedded data (test set, fares, airports
 css/app.css         Styles, in numbered sections that follow the page
 js/finance.js       Pure finance maths: cash flow, runway, budget vs actual, flow diagram, trips, forecast,
                     backtest, likely range, what-if, fares
+js/trends.js        Spending trends: least-squares lines, prediction ranges, the trend backtest
+js/advisor.js       Rule-based suggestions, and the AI adviser's figures, prompt, schema and reply checks
 js/app.js           Everything on the page, in numbered sections (saved data, wheel, month bar,
                     categories, comparison, CSV import, accuracy check, forecast and what-if, cash flow,
                     trips, backup, export to SQL)
@@ -192,6 +199,8 @@ APP_FILE=path/to/index.html node --test        # test a different copy of the ap
 
 - `tests/csv-import.test.js` (30 tests): parsing, the cleaning decisions, categorization, and a regression guard that fails if accuracy on the labelled test set drops below 95% overall or 90% on holdout merchants.
 - `tests/finance.test.js` (22): the backtest (no look-ahead, MAE and RMSE, the leave-one-out check of the range), the likely range's square-root widening, the what-if sliders, the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
+- `tests/trends.test.js` (9): the least-squares line and its t-test against a worked example, the prediction range, no look-ahead in the trend backtest, the trend line winning on a steady rise and losing on noise, budgets, and the trend balance matching the forecast when nothing trends.
+- `tests/advisor.test.js` (9): the figures hold no item names, each suggestion rule, the AI adviser's prompt and schema, and the checks that drop a reply's invented numbers or categories.
 - `tests/tabs.test.js` (5): the tab markup, keyboard behaviour, and which tab opens first.
 - `tests/backup.test.js` (5): which backups are accepted, which are refused and why.
 - `tests/sqlexport.test.js` (6): the Export to SQL format the budgeting101-sql project relies on: column order, signed two-decimal amounts from whole cents, running balance, CSV quoting, wildcard removal and names used in two categories.
@@ -204,6 +213,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 ## Design decisions
 
 - **Browser only.** Bank statements are sensitive, so nothing is uploaded and there is no backend to secure.
+- **Rules first, AI second, for advice.** The rule-based suggestions always work and can be traced to one rule and one number. The AI adviser only ever sees the same figures, runs on the server so its key stays there, and is checked against those figures; when in doubt, the app shows the rules.
 - **Rules, not a trained model, for categories.** Every suggestion can be explained ("keyword rule", "from your budget"), it works offline, and the review step produces labelled data that could train and evaluate a model later.
 - **Measure before tuning.** The labelled test set and its dev/holdout split came first; the accuracy numbers above are from that set, with the caveats stated.
 - **Suggestions, not decisions.** Categories, column choices and sign conventions are all shown and can be changed before anything is imported.
@@ -218,6 +228,8 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 - Duplicate removal can drop genuinely repeated purchases; it can be switched off.
 - One currency, no conversion and no multiple accounts. Importing a chequing account and the card it pays counts the card spending once on the card and again as the card payment.
 - The forecast repeats one month; it doesn't know about one-off bills, irregular income, interest or tax.
+- Spending trends are straight lines through at most 12 months, so seasonal spending can look like a trend, and with a few months the ranges are wide. See [the limits](docs/trends-and-advice.md#limits).
+- The AI adviser's checks catch numbers and categories that aren't in your figures; they can't judge whether advice built from real numbers is wise. It is general budgeting guidance, not financial advice.
 - The likely range assumes month-to-month misses are independent and centred on zero. A steady trend breaks that, and with only a few months of history one unusual month can widen the band a lot. The leave-one-out count shows how well it has held up, but on 4 to 6 months it is a rough check.
 - Trip costs appear in the forecast, not in the month's cash-flow statement. Record actual trip spending as expenses in that month to include it.
 - The fare check has real route data only for U.S. domestic routes, and only after `tools/fetch_fares.py` has been run. International routes get no typical fare.
@@ -225,6 +237,7 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 
 ## Version history
 
+- **v7:** Spending trends by category with a significance test, prediction ranges and a backtest; the balance if trends continue on the forecast chart; rule-based suggestions; and an AI adviser in the iPhone app (Claude, through the API) that is sent only monthly totals and whose reply is checked against them.
 - **v6:** The iPhone app gets a frosted-glass look with tested text contrast, regular payments, budget pace, category renaming, password change and signing out other devices. The API is split into route modules, with versioned migrations, one database transaction per multi-step change, settings checked at start-up, health checks, renewing sessions and request ids.
 - **v5:** Likely range and backtest on the 12-month forecast, what-if sliders for income, rent and other spending, Export to SQL for the budgeting101-sql project, and six example months for a new budget.
 - **v4:** Budget, Cash flow, Trips and 12-month forecast tabs; code split into `css/` and `js/` files and formatted; the forecast can start from the Cash flow closing balance; backup and restore; dropdowns no longer hide long category names; new docs.
@@ -236,6 +249,6 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 
 An iPhone-style app ([`mobile/`](mobile/README.md)) with accounts and a PostgreSQL-backed API ([`server/`](server/README.md)). The web app above still works on its own, with no server.
 
-- **App (React Native, Expo):** the same budget, cash flow, forecast and trips, plus regular payments found from repeating charges and where this month's spending is heading against each budget. Frosted-glass panels over a soft backdrop, with every text colour tested for WCAG AA contrast on the glass, and solid panels when Reduce Transparency is on ([design notes](docs/glass-design.md)).
+- **App (React Native, Expo):** the same budget, cash flow, forecast and trips, spending trends and suggestions, an **Ask the AI adviser** button, plus regular payments found from repeating charges and where this month's spending is heading against each budget. Frosted-glass panels over a soft backdrop, with every text colour tested for WCAG AA contrast on the glass, and solid panels when Reduce Transparency is on ([design notes](docs/glass-design.md)).
 - **API (TypeScript, Fastify, PostgreSQL):** one file per group of endpoints, inputs checked with zod, money in integer cents, numbered migrations, and one database transaction for every change that touches several tables. Monthly totals are kept by triggers so screens stay fast with a million rows ([measured](server/README.md#measured)). Every endpoint is described in the [API reference](docs/api.md), and a test keeps the reference and the code in step.
 - **Tests:** the API's tests run against a real PostgreSQL database in CI, including a check that the monthly totals always equal a fresh `GROUP BY`.

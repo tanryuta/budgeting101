@@ -1,4 +1,5 @@
 /** Starts the API: read settings, bring the database up to date, listen, and stop cleanly when asked. */
+import { claudeAdviser } from './adviser.ts';
 import { buildApp } from './app.ts';
 import { readConfig } from './config.ts';
 import { connect, migrate } from './db.ts';
@@ -9,6 +10,7 @@ const app = buildApp(db, {
   log: { level: config.LOG_LEVEL },
   origins: config.WEB_ORIGINS.length ? config.WEB_ORIGINS : undefined,
   trustProxy: config.TRUST_PROXY,
+  adviser: config.ANTHROPIC_API_KEY ? claudeAdviser(config.ANTHROPIC_API_KEY, config.ADVISER_MODEL) : null,
 });
 
 const ran = await migrate(db);

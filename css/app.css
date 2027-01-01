@@ -972,6 +972,23 @@ form .cat-sel {
 #wiStats {
   margin-top: 12px;
 }
+.trends {
+  margin: 22px 0 0;
+}
+.trends h3 {
+  margin: 18px 0 6px;
+}
+.advice {
+  margin: 0 0 8px;
+  padding-left: 1.4em;
+}
+.advice li {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+#trFacts {
+  white-space: pre;
+}
 
 /* 11. Backup and export to SQL */
 .backup {

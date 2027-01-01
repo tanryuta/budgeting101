@@ -165,3 +165,7 @@ Three sliders change the picked month by a percentage, from −50% to +50%. For 
 The panel compares now and what-if side by side: monthly net, savings rate (net ÷ income), how many months the emergency fund on the Cash flow tab would last on all spending (fund ÷ monthly spending), the balance after 12 months, and the first month below $0. The dashed green line on the chart is the what-if projection, with the same growth rates and trips. Nothing on the panel changes your budget; **Reset sliders** puts them back to 0%.
 
 Older saved budgets had a single "cut expenses by %" what-if. It carries over as the Other spending slider (a 10% cut becomes −10%).
+
+### If your spending trends continue
+
+The section under the backtest carries each category's recent trend on as a straight line, instead of repeating one month, and draws the balance that leads to as a dotted line on the chart. Its method, its backtest and the suggestions built on it are on their own page: [Spending trends and money advice](trends-and-advice.md).

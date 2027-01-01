@@ -24,6 +24,11 @@ server with a message that names it.
 | `WEB_ORIGINS` | none | Browser origins allowed to call the API, comma separated. The phone app needs none. |
 | `TRUST_PROXY` | `false` | `true`, or the proxy addresses, when behind a load balancer, so rate limits see real addresses |
 | `LOG_LEVEL` | `info` | `debug` for more, `silent` for none |
+| `ANTHROPIC_API_KEY` | none | Claude API key for the AI adviser (`POST /v1/advice`). Without one, advice comes from the built-in rules. Keep it in `.env` or your host's secret settings; it never reaches the app. |
+| `ADVISER_MODEL` | `claude-opus-5-6` | The Claude model the adviser uses. The default needs an API account with 30-day data retention. |
+
+To get a key, create one in the Claude Console (https://platform.claude.com). What the adviser is sent, and how its
+reply is checked before the app shows it: [Spending trends and money advice](../docs/trends-and-advice.md#the-ai-adviser-iphone-app-and-api).
 
 ## Code
 
@@ -31,12 +36,14 @@ server with a message that names it.
 |---|---|
 | `src/main.ts` | Start-up: settings, migrations, listening, and a clean stop on SIGTERM |
 | `src/app.ts` | Wires the routes together, with the shared error format, sign-in check and request ids |
-| `src/routes/` | One file per group of endpoints: auth, transactions, reports, settings, imports, trips, backup, health |
+| `src/routes/` | One file per group of endpoints: auth, transactions, reports, settings, imports, trips, backup, advice, health |
 | `src/migrations/` | Numbered schema changes, each run once (see below) |
 | `src/db.ts` | Connection pool and `withTransaction` |
 | `src/cards.ts` | Matching card payments to card statements |
 | `src/recurring.ts` | Finding regular payments ([how](../docs/regular-payments.md)) |
 | `src/logic.ts` | Runs the web app's CSV cleaning code unchanged, so both apps read statements the same way |
+| `src/adviser-logic.ts` | Runs the web app's forecast, trend and adviser code unchanged, so advice uses the numbers the app shows |
+| `src/adviser.ts` | Asks Claude for suggestions and checks the reply, falling back to the rules |
 | `src/statements.ts` | Reads statements on worker threads, so a big import does not hold up other requests |
 | `src/auth.ts`, `settings.ts`, `shapes.ts`, `errors.ts`, `config.ts` | Passwords and sessions, per-user settings, input shapes, error type, start-up settings |
 

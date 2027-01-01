@@ -20,6 +20,13 @@ const schema = z.object({
     .string()
     .default('false')
     .refine((v) => !/^\d+$/.test(v), 'must be true, false or proxy addresses, not a number of hops'),
+  /**
+   * Claude API key for the AI adviser. Without one, POST /v1/advice gives the rule-based advice.
+   * Keep it in the server's environment; it never goes to the app or into the repository.
+   */
+  ANTHROPIC_API_KEY: z.string().trim().optional().transform((v) => v || undefined),
+  /** The Claude model the adviser uses. */
+  ADVISER_MODEL: z.string().trim().min(1).default('claude-opus-5-6'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

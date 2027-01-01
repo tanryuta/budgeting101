@@ -392,3 +392,83 @@ test('a change that fails part way saves nothing', async () => {
   );
   assert.equal((await db.query('SELECT count(*)::int AS n FROM budgets WHERE user_id = $1', [id])).rows[0].n, 0);
 });
+
+/** Four months of rising restaurant spending, for the advice tests. */
+async function risingMonths(call: (method: any, url: string, payload?: object) => Promise<any>) {
+  const eatingOut = [15000, 19000, 23000, 27500];
+  for (const [i, cents] of eatingOut.entries()) {
+    const date = `2026-0${i + 1}-05`;
+    await call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date, kind: 'income', cents: 300000, description: 'PAYROLL ACME', category: 'Income' }));
+    await call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date, cents: 150000, description: 'RENT MAPLE APTS', category: 'Rent & fees' }));
+    await call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date, cents, description: 'SECRET BISTRO #42', category: 'Food' }));
+  }
+}
+
+test('advice without the AI adviser comes from the rules, from monthly totals only', async () => {
+  const { call } = await user();
+  await risingMonths(call);
+  await call('PUT', '/v1/budgets/Food', { cents: 20000 });
+  const r = await call('POST', '/v1/advice', { month: '2026-04', ai: false });
+  assert.equal(r.statusCode, 200);
+  const out = r.json();
+  assert.equal(out.source, 'rules');
+  assert.equal(out.reason, 'not-asked');
+  const food = out.facts.categories.find((c: any) => c.category === 'Food');
+  assert.equal(food.this_month, 275);
+  assert.equal(food.budget, 200);
+  assert.ok(out.advice.some((a: any) => a.category === 'Food'));
+  // Descriptions never reach the figures that could be sent to the AI adviser.
+  assert.ok(!/SECRET|BISTRO|ACME|MAPLE/.test(JSON.stringify(out)));
+  // With no key configured, asking for AI advice gives the rules and says why.
+  assert.equal((await call('POST', '/v1/advice', { month: '2026-04' })).json().reason, 'not-configured');
+});
+
+test('advice needs 3 months and a month that has transactions', async () => {
+  const { call } = await user();
+  await call('PUT', `/v1/transactions/${randomUUID()}`, tx({ date: '2026-01-05' }));
+  assert.equal((await call('POST', '/v1/advice', { month: '2026-01', ai: false })).statusCode, 422);
+  assert.equal((await call('POST', '/v1/advice', { month: '2025-01', ai: false })).statusCode, 422);
+  assert.equal((await call('POST', '/v1/advice', { month: 'soon' })).statusCode, 400);
+});
+
+test('the AI adviser is sent the figures and its checked reply is returned', async () => {
+  let sent: any;
+  const adviser = {
+    model: 'test-model',
+    ask: async (params: any) => {
+      sent = params;
+      const facts = JSON.parse(params.messages[0].content.split('\n\n').slice(1).join('\n\n'));
+      const food = facts.categories.find((c: any) => c.category === 'Food');
+      return {
+        stop_reason: 'end_turn',
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              summary: 'Food is the one to watch.',
+              recommendations: [
+                { title: 'Hold food steady', detail: `Food rose about $${food.trend_per_month} a month.`, category: 'Food', monthly_amount: food.trend_per_month },
+                { title: 'Made up', detail: 'Save $31,337 by switching banks.', category: null, monthly_amount: null },
+              ],
+            }),
+          },
+        ],
+      } as any;
+    },
+  };
+  const withAi = buildApp(db, { authLimit: 1000, adviser });
+  const email = `${randomUUID()}@example.com`;
+  const token = (await withAi.inject({ method: 'POST', url: '/v1/auth/register', payload: { email, password: 'long-password-1' } })).json().token;
+  const call = (method: any, url: string, payload?: object) => withAi.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } });
+  await risingMonths(call);
+  const out = (await call('POST', '/v1/advice', { month: '2026-04' })).json();
+  await withAi.close();
+  assert.equal(out.source, 'claude');
+  assert.equal(out.model, 'test-model');
+  assert.deepEqual(out.advice.map((a: any) => a.title), ['Hold food steady']);
+  assert.equal(out.dropped, 1);
+  assert.equal(sent.model, 'test-model');
+  assert.equal(sent.fallbacks, 'default');
+  assert.equal(sent.output_config.format.type, 'json_schema');
+  assert.ok(!/SECRET|BISTRO|ACME|MAPLE/.test(JSON.stringify(sent)));
+});

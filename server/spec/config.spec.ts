@@ -22,3 +22,10 @@ test('a bad setting stops start-up and is named', () => {
   assert.throws(() => readConfig({ PORT: 'eighty' }), /PORT/);
   assert.throws(() => readConfig({ TRUST_PROXY: '1' }), /TRUST_PROXY must be true, false or proxy addresses/);
 });
+
+test('the AI adviser is off without a key, and its model can be chosen', () => {
+  assert.equal(readConfig({}).ANTHROPIC_API_KEY, undefined);
+  assert.equal(readConfig({ ANTHROPIC_API_KEY: '  ' }).ANTHROPIC_API_KEY, undefined);
+  assert.equal(readConfig({}).ADVISER_MODEL, 'claude-opus-5-6');
+  assert.equal(readConfig({ ADVISER_MODEL: 'claude-sonnet-5-6' }).ADVISER_MODEL, 'claude-sonnet-5-6');
+});
