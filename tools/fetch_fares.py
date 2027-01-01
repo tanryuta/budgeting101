@@ -15,24 +15,80 @@ Sources:
     to measure distance for routes the DOT table does not cover.
 Only the Python standard library is used.
 """
-import csv, io, json, os, sys, time, urllib.parse, urllib.request
+import csv, email.utils, io, json, os, random, socket, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 DOT = 'https://data.transportation.gov/resource/tfrh-tu9e.json'
 AIRPORTS = 'https://davidmegginson.github.io/ourairports-data/airports.csv'
 QUARTERS = 8
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-def get(url, tries=4):
-    for i in range(tries):
+# Retrying a request only helps when the failure is temporary. Decision 6 in docs/decisions.md.
+#   429 Too Many Requests, 500/502/503/504 server or gateway trouble, timeouts and dropped
+#   connections: wait and try again.
+#   Any other 4xx (bad query, not found, forbidden): the same request will fail the same way,
+#   so stop at once and say so, instead of waiting through every retry.
+RETRY_STATUS = {429, 500, 502, 503, 504}
+BACKOFF_BASE, BACKOFF_CAP = 2.0, 60.0  # seconds
+
+def retry_after(value, now=None):
+    """Seconds to wait from a Retry-After header: a number of seconds or an HTTP date. None if absent or unreadable."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        when = email.utils.parsedate_to_datetime(value).timestamp()
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+    return max(0.0, when - (time.time() if now is None else now))
+
+def backoff(attempt, rand=random.random):
+    """Exponential backoff with full jitter: a random wait between 0 and min(cap, base * 2^attempt).
+    Doubling gives a struggling server room to recover; the randomness stops many clients that
+    failed together from all retrying at the same instant."""
+    return rand() * min(BACKOFF_CAP, BACKOFF_BASE * (2 ** attempt))
+
+def get(url, tries=5, timeout=120, sleep=time.sleep, rand=random.random, opener=urllib.request.urlopen):
+    """GET url and return the body, retrying temporary failures. The last error is raised as is."""
+    for attempt in range(tries):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': 'budgeting101-fare-fetch'})
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with opener(req, timeout=timeout) as r:
                 return r.read()
-        except Exception as e:
-            if i == tries - 1:
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS or attempt == tries - 1:
                 raise
-            print('retrying after', e, file=sys.stderr)
-            time.sleep(5 * (i + 1))
+            # The server's own Retry-After wins over our guess, within reason.
+            wait = retry_after(e.headers.get('Retry-After') if e.headers else None)
+            wait = backoff(attempt, rand) if wait is None else min(wait, BACKOFF_CAP * 2)
+            print('HTTP %d, retrying in %.1fs' % (e.code, wait), file=sys.stderr)
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
+            if attempt == tries - 1:
+                raise
+            wait = backoff(attempt, rand)
+            print('%s, retrying in %.1fs' % (getattr(e, 'reason', e), wait), file=sys.stderr)
+        sleep(wait)
+
+def write_json_atomic(path, obj):
+    """Write JSON so the file is either the old one or the complete new one, never half of each.
+    The data goes to a temporary file in the same folder, is flushed to disk, and then renamed over
+    the target; a rename within one file system is atomic (os.replace, on POSIX and Windows). If
+    anything fails first, the old file is untouched and the temporary file is removed."""
+    folder = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp', dir=folder)
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(obj, f, separators=(',', ':'), sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 def soql(params):
     return json.loads(get(DOT + '?' + urllib.parse.urlencode(params)))
@@ -94,9 +150,13 @@ def main():
                 break
         print('%dQ%d: %d rows' % (y, q, off))
     fares = build_fares(rows, qs)
-    json.dump(fares, open(os.path.join(out, 'fares.json'), 'w'), separators=(',', ':'), sort_keys=True)
     airports = build_airports(get(AIRPORTS).decode('utf-8'), keep=set(fares['cities']))
-    json.dump(airports, open(os.path.join(out, 'airports.json'), 'w'), separators=(',', ':'), sort_keys=True)
+    # Don't replace working data with an empty download (for example if the dataset moved).
+    if not fares['routes'] or not airports['airports']:
+        sys.exit('Download returned %d routes and %d airports; data/ left unchanged.' % (len(fares['routes']), len(airports['airports'])))
+    # Both files are written only after both downloads succeeded, each one atomically.
+    write_json_atomic(os.path.join(out, 'fares.json'), fares)
+    write_json_atomic(os.path.join(out, 'airports.json'), airports)
     print(len(fares['routes']), 'routes,', len(airports['airports']), 'airports')
 
 if __name__ == '__main__':
