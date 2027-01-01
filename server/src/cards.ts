@@ -3,14 +3,14 @@
  * A payment is left out of totals only when a card statement shows it arriving: same amount, within
  * five days. Without that statement it stays counted, because it is the only record of the spending.
  */
-import type { Db } from './db.ts';
+import type { Queryable } from './db.ts';
 
 // Wording of a card payment on a bank statement. "VISA DEBIT PURCHASE" is an ordinary purchase.
 const PAYMENT =
   '(payment|pmt|pymt).{0,30}(visa|master ?card|amex|american express|credit ?card)|(visa|master ?card|amex|american express|credit ?card).{0,30}(payment|pmt|pymt|autopay)|kreditkart';
 const PURCHASE = 'debit (card )?purchase|visa debit';
 
-export async function matchCards(db: Db, userId: number) {
+export async function matchCards(db: Queryable, userId: number) {
   const open = await db.query(
     'SELECT key, posted_on AS date, cents FROM card_receipts WHERE user_id = $1 AND matched_id IS NULL ORDER BY posted_on',
     [userId],
@@ -38,7 +38,7 @@ export async function matchCards(db: Db, userId: number) {
 }
 
 /** Payments that look like card payments but have no card statement to match, so they still count. */
-export async function unmatchedPayments(db: Db, userId: number) {
+export async function unmatchedPayments(db: Queryable, userId: number) {
   const found = await db.query(
     `SELECT count(*) AS n FROM transactions
      WHERE user_id = $1 AND kind = 'expense' AND NOT transfer AND NOT transfer_by_user
@@ -49,7 +49,7 @@ export async function unmatchedPayments(db: Db, userId: number) {
 }
 
 /** Forget an automatic match, so it can be worked out again after an edit. */
-export async function unlink(db: Db, userId: number, id: string) {
+export async function unlink(db: Queryable, userId: number, id: string) {
   await db.query('UPDATE card_receipts SET matched_id = NULL WHERE user_id = $1 AND matched_id = $2', [userId, id]);
   await db.query(
     'UPDATE transactions SET transfer = false WHERE user_id = $1 AND id = $2 AND transfer AND NOT transfer_by_user',

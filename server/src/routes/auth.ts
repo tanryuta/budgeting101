@@ -1,0 +1,51 @@
+/** Accounts and sessions. */
+import rateLimit from '@fastify/rate-limit';
+import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { checkPassword, hashPassword, startSession, tokenHash } from '../auth.ts';
+import type { RouteContext } from './context.ts';
+
+const credentials = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(200)),
+  password: z.string().min(10, 'Use at least 10 characters').max(200)
+});
+
+export const bearer = (header?: string) => header?.replace(/^Bearer /, '') ?? '';
+
+export function authRoutes(app: FastifyInstance, { db, auth }: RouteContext, opts: { authLimit?: number }) {
+  app.register(async (api) => {
+    // Password endpoints are limited per address to slow down guessing.
+    await api.register(rateLimit, { max: opts.authLimit ?? 10, timeWindow: '1 minute' });
+    const decoy = await hashPassword(randomUUID());
+
+    api.post('/v1/auth/register', async (req, reply) => {
+      const { email, password } = credentials.parse(req.body);
+      const made = await db.query(
+        'INSERT INTO users (email, password_hash) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING RETURNING id',
+        [email, await hashPassword(password)]
+      );
+      if (!made.rowCount) return reply.code(409).send({ error: 'That email already has an account' });
+      return reply.code(201).send({ token: await startSession(db, made.rows[0].id) });
+    });
+
+    api.post('/v1/auth/login', async (req, reply) => {
+      const { email, password } = credentials.parse(req.body);
+      const found = await db.query('SELECT id, password_hash FROM users WHERE email = $1', [email]);
+      // Hash even when the email is unknown, so timing does not reveal which emails exist.
+      const ok = await checkPassword(password, found.rows[0]?.password_hash ?? decoy);
+      if (!ok || !found.rowCount) return reply.code(401).send({ error: 'Wrong email or password' });
+      return { token: await startSession(db, found.rows[0].id) };
+    });
+  });
+
+  app.post('/v1/auth/logout', auth, async (req, reply) => {
+    await db.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash(bearer(req.headers.authorization))]);
+    return reply.code(204).send();
+  });
+
+  app.delete('/v1/me', auth, async (req, reply) => {
+    await db.query('DELETE FROM users WHERE id = $1', [req.userId]);
+    return reply.code(204).send();
+  });
+}

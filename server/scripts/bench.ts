@@ -9,7 +9,7 @@ const url = process.env.BENCH_DATABASE_URL ?? 'postgresql://localhost/budgeting_
 if (!url.includes('bench')) throw new Error('Refusing to run: the database name must contain "bench"');
 const db = connect(url);
 const N = Number(process.env.ROWS ?? 1_000_000);
-await db.query('DROP TABLE IF EXISTS budgets, monthly_totals, transactions, sessions, users');
+await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
 await migrate(db);
 await db.query("INSERT INTO users (email, password_hash) SELECT 'u' || i || '@bench', 'x' FROM generate_series(1, 10) i");
 

@@ -1,7 +1,27 @@
+/** Starts the API: read settings, bring the database up to date, listen, and stop cleanly when asked. */
 import { buildApp } from './app.ts';
+import { readConfig } from './config.ts';
 import { connect, migrate } from './db.ts';
 
-const db = connect(process.env.DATABASE_URL ?? 'postgresql://localhost/budgeting');
-await migrate(db);
-const app = buildApp(db, { log: true, origins: process.env.WEB_ORIGINS?.split(',') });
-await app.listen({ port: Number(process.env.PORT ?? 8000), host: '0.0.0.0' });
+const config = readConfig();
+const db = connect(config.DATABASE_URL);
+const app = buildApp(db, {
+  log: { level: config.LOG_LEVEL },
+  origins: config.WEB_ORIGINS.length ? config.WEB_ORIGINS : undefined,
+  trustProxy: config.TRUST_PROXY,
+});
+
+const ran = await migrate(db);
+if (ran.length) app.log.info({ migrations: ran }, 'Database updated');
+await app.listen({ port: config.PORT, host: config.HOST });
+
+// On a deploy or Ctrl+C: stop taking new requests, let the ones in progress finish, then close the pool.
+for (const signal of ['SIGTERM', 'SIGINT'] as const)
+  process.once(signal, async () => {
+    app.log.info(`${signal}: shutting down`);
+    const force = setTimeout(() => process.exit(1), 10_000).unref();
+    await app.close();
+    await db.end();
+    clearTimeout(force);
+    process.exit(0);
+  });

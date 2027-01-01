@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
 // Dates stay as 'YYYY-MM-DD' strings (no timezone shifts); bigint cents fit safely in a number.
@@ -8,7 +7,26 @@ pg.types.setTypeParser(1700, Number);
 
 export const connect = (url: string) => new pg.Pool({ connectionString: url, max: 10, statement_timeout: 10_000 });
 export type Db = pg.Pool;
+/** Either the pool or one client inside a transaction. Helpers that take this work in both. */
+export type Queryable = pg.Pool | pg.PoolClient;
 
-export async function migrate(db: Db) {
-  await db.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
+/**
+ * Runs `work` in one database transaction: every change in it is saved, or none is.
+ * Pass the client it gives you to every query that must be part of the transaction.
+ */
+export async function withTransaction<T>(db: Db, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
 }
+
+export { migrate } from './migrations.ts';

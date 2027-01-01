@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { buildApp } from '../src/app.ts';
 import { connect, migrate } from '../src/db.ts';
+import { pendingMigrations } from '../src/migrations.ts';
 
 const db = connect(process.env.TEST_DATABASE_URL ?? 'postgresql://localhost/budgeting_test');
 const app = buildApp(db, { authLimit: 1000 });
 
 before(async () => {
-  await db.query('DROP TABLE IF EXISTS card_receipts, settings, trips, budgets, monthly_totals, transactions, sessions, users');
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await migrate(db);
 });
 after(async () => {
@@ -37,6 +38,18 @@ async function rollupMatches() {
     UNION ALL (SELECT * FROM monthly_totals EXCEPT SELECT * FROM truth)`);
   assert.equal(diff.rowCount, 0);
 }
+
+test('health checks answer without a session', async () => {
+  assert.deepEqual((await app.inject({ url: '/health' })).json(), { ok: true });
+  assert.deepEqual((await app.inject({ url: '/ready' })).json(), { ok: true, database: 'up' });
+});
+
+test('migrations run once: starting again changes nothing', async () => {
+  assert.deepEqual(await migrate(db), []);
+  assert.deepEqual(await pendingMigrations(db), []);
+  const names = (await db.query('SELECT name FROM schema_migrations ORDER BY name')).rows.map((r) => r.name);
+  assert.ok(names.includes('0001_initial.sql'));
+});
 
 test('requests without a session are refused', async () => {
   assert.equal((await app.inject({ url: '/v1/transactions' })).statusCode, 401);
@@ -211,4 +224,23 @@ test('SQL export has the web columns, a running balance and no transfers', async
   assert.equal(lines[1], '2026-03-01,SAFEWAY STORE,-50.00,950.00,Food');
   assert.equal(lines.length, 1 + 5);
   assert.ok(lines.at(-1)!.endsWith(',455.00,Credit card'));
+});
+
+test('imports are rate limited per session, with a message the app can show', async () => {
+  const limited = buildApp(db, { authLimit: 1000, importLimit: 2 });
+  const email = `${randomUUID()}@example.com`;
+  const token = (await limited.inject({ method: 'POST', url: '/v1/auth/register', payload: { email, password: 'long-password-1' } })).json().token;
+  const send = () =>
+    limited.inject({ method: 'POST', url: '/v1/import', payload: { csv: CHEQUING, preview: true }, headers: { authorization: `Bearer ${token}` } });
+  assert.deepEqual([(await send()).statusCode, (await send()).statusCode], [200, 200]);
+  const third = await send();
+  assert.equal(third.statusCode, 429);
+  assert.match(third.json().error, /^Too many imports in a row\. Try again in \d+ seconds\.$/);
+  await limited.close();
+});
+
+test('a damaged page link is refused with a clear message', async () => {
+  const { call } = await user();
+  const r = await call('GET', '/v1/transactions?cursor=bm90LWEtY3Vyc29y');
+  assert.deepEqual([r.statusCode, r.json().error], [400, 'That page link is not valid']);
 });
