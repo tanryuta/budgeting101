@@ -105,22 +105,25 @@
 
     <fieldset class="whatif" id="whatIf">
       <legend>What-if</legend>
-      <p class="sub">Move a slider, or type an exact percentage in the box beside it (from −100% to +100%), to see how a change would affect this month, your emergency fund runway and the forecast (the dashed green line). Nothing you set here changes your budget.</p>
+      <p class="sub">Move a slider, or type an exact percentage or monthly amount, to see how a change would affect this month, your emergency fund runway and the forecast (the dashed green line). Nothing you set here changes your budget.</p>
       <div class="wi-sliders">
         <label for="wi-inc">Income <output id="wi-inc-o" for="wi-inc"></output></label>
-        <div class="wi-row">
-          <input id="wi-inc" type="range" min="-50" max="50" step="1">
-          <input id="wi-inc-n" type="number" min="-100" max="100" step="0.1" inputmode="decimal" aria-label="Income change in percent"><span aria-hidden="true">%</span>
+        <input id="wi-inc" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-inc-pct" type="number" min="-100" max="1000" step="any" aria-label="Income: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-inc-amt" type="number" min="0" step="any" aria-label="Income: dollars a month"></label>
         </div>
         <label for="wi-rent">Rent &amp; fees <output id="wi-rent-o" for="wi-rent"></output></label>
-        <div class="wi-row">
-          <input id="wi-rent" type="range" min="-50" max="50" step="1">
-          <input id="wi-rent-n" type="number" min="-100" max="100" step="0.1" inputmode="decimal" aria-label="Rent and fees change in percent"><span aria-hidden="true">%</span>
+        <input id="wi-rent" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-rent-pct" type="number" min="-100" max="1000" step="any" aria-label="Rent &amp; fees: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-rent-amt" type="number" min="0" step="any" aria-label="Rent &amp; fees: dollars a month"></label>
         </div>
         <label for="wi-other">Other spending <output id="wi-other-o" for="wi-other"></output></label>
-        <div class="wi-row">
-          <input id="wi-other" type="range" min="-50" max="50" step="1">
-          <input id="wi-other-n" type="number" min="-100" max="100" step="0.1" inputmode="decimal" aria-label="Other spending change in percent"><span aria-hidden="true">%</span>
+        <input id="wi-other" type="range" min="-50" max="50" step="1">
+        <div class="wi-exact">
+          <label>Change (%) <input id="wi-other-pct" type="number" min="-100" max="1000" step="any" aria-label="Other spending: change in percent"></label>
+          <label>Or amount ($ a month) <input id="wi-other-amt" type="number" min="0" step="any" aria-label="Other spending: dollars a month"></label>
         </div>
       </div>
       <button type="button" class="tab-x" id="wiReset">Reset sliders</button>

@@ -439,14 +439,6 @@ function forecastBand(base, rmse) {
 }
 
 // ---- What-if ---------------------------------------------------------------------------------
-// A percentage typed in a what-if box: kept between -100 and +100 and rounded to one decimal.
-// Anything that isn't a number yet (an empty box, a lone "-" while typing) returns `fallback`,
-// so the forecast doesn't jump to 0% halfway through typing "-15".
-function whatIfPct(text, fallback) {
-  var v = parseFloat(String(text).replace(',', '.'));
-  if (!isFinite(v)) return fallback;
-  return Math.round(Math.max(-100, Math.min(100, v)) * 10) / 10;
-}
 // Income, rent and other spending scaled by percentages (e.g. -10 means 10% less). `rentCat` is the
 // category whose items count as rent. Returns the month as it would look, with savings rate.
 function whatIf(income, expenses, catFn, rentCat, w) {
@@ -472,5 +464,15 @@ function whatIf(income, expenses, catFn, rentCat, w) {
   o.net = r2(o.inc - o.exp);
   o.rate = o.inc > 0 ? o.net / o.inc : null;
   return o;
+}
+// The percentage change that turns `base` into `amount`, unrounded so whatIf() gives the amount back to
+// the cent. A typed amount is taken as it is, however far from `base`; only a negative one becomes
+// nothing (-100%). Returns null when there is no base to scale.
+function pctForAmount(amount, base) {
+  if (!(base > 0) || !isFinite(amount)) return null;
+  return Math.max(-100, (amount / base - 1) * 100);
+}
+function clampPct(p) {
+  return Math.max(-100, Math.min(1000, p));
 }
 /* finance-logic:end */

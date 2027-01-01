@@ -10,7 +10,7 @@ A personal budgeting app that turns messy bank exports into a monthly budget, a 
 - **CSV import** that reads five different bank export layouts (North American, UK and German conventions), cleans them step by step and shows its work.
 - **Measured categorization:** 99.0% of 572 labelled transactions get the right category, and 97.0% on merchants held out from tuning. The test statements are synthetic, so expect lower on real data; see [how it was measured](docs/csv-import.md#measured-accuracy-version-2).
 - **A forecast that says how sure it is:** a shaded 80% range around the 12-month projection, sized from how far the same forecast was off on your own past months, with that backtest shown month by month.
-- **What-if sliders** for income, rent and other spending, each with a box for typing an exact percentage, that update savings rate, emergency-fund runway and the forecast as you drag or type.
+- **What-if sliders** for income, rent and other spending that update savings rate, emergency-fund runway and the forecast as you drag.
 - **Export to SQL:** one button saves your months as a CSV that the companion [budgeting101-sql](https://github.com/tanryuta/budgeting101-sql-analysis) project loads, checks and analyses with your categories.
 - **Finance laid out like a statement:** opening and closing balances that carry across months, fixed vs variable costs, budget vs actual with signed variance, savings rate and emergency-fund runway.
 - **Your data stays yours:** saved only in your browser, with a backup you can copy out and restore, checked before it replaces anything.
@@ -68,7 +68,7 @@ Your projected balance at the end of each of the next 12 months, if the picked m
 - Yearly income and expense growth rates, applied a twelfth at a time.
 - **Likely range:** a shaded band where the balance would land 8 times in 10, if future months vary as much as your past ones did. It appears once there are 4 months up to the one you picked.
 - **Backtest:** the same "next month looks like this month" forecast replayed on your past months. The tab says how far off it was on average (for the example budget, $186 a month), shows each month's forecast, actual and miss, and checks the range by leaving each month out in turn and seeing whether it still lands inside.
-- **What-if panel:** sliders for income, rent and other spending (−50% to +50%), each with a number box beside it for an exact value (−100% to +100%), update the dashed what-if line, monthly net, savings rate, emergency-fund runway and the first month below $0 as you drag or type, side by side with today's numbers. The slider and its box always show the same value.
+- **What-if panel:** sliders for income, rent and other spending (−50% to +50%), each with boxes for an exact percentage or monthly amount, update the dashed what-if line, monthly net, savings rate, emergency-fund runway and the first month below $0 as you drag, side by side with today's numbers.
 - Planned trips are taken out in their departure month, and a red dot marks the first month the balance would go negative.
 - The same projection is listed month by month in a table under the chart.
 - Once an opening balance is set on the Cash flow tab, the forecast offers to start from that tab's closing balance, so both tabs tell the same story.
@@ -191,7 +191,7 @@ APP_FILE=path/to/index.html node --test        # test a different copy of the ap
 ```
 
 - `tests/csv-import.test.js` (30 tests): parsing, the cleaning decisions, categorization, and a regression guard that fails if accuracy on the labelled test set drops below 95% overall or 90% on holdout merchants.
-- `tests/finance.test.js` (22): the backtest (no look-ahead, MAE and RMSE, the leave-one-out check of the range), the likely range's square-root widening, the what-if sliders and typed what-if values, the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
+- `tests/finance.test.js` (22): the backtest (no look-ahead, MAE and RMSE, the leave-one-out check of the range), the likely range's square-root widening, the what-if sliders, the cash-flow statement and running balance, fixed vs variable, runway, budget vs actual, the flow diagram's balancing, trip totals and monthly set-aside, the forecast projection and trips in it, distance, fare lookup by route and season, the distance-based estimate, the buy-now-or-wait verdict, the price log and the embedded data.
 - `tests/tabs.test.js` (5): the tab markup, keyboard behaviour, and which tab opens first.
 - `tests/backup.test.js` (5): which backups are accepted, which are refused and why.
 - `tests/sqlexport.test.js` (6): the Export to SQL format the budgeting101-sql project relies on: column order, signed two-decimal amounts from whole cents, running balance, CSV quoting, wildcard removal and names used in two categories.
@@ -225,9 +225,12 @@ The tests load the real code from `index.html` and the `js/` files (through `tes
 
 ## Version history
 
-- **v5.1:** A number box beside each what-if slider for typing an exact percentage.
 - **v5:** Likely range and backtest on the 12-month forecast, what-if sliders for income, rent and other spending, Export to SQL for the budgeting101-sql project, and six example months for a new budget.
 - **v4:** Budget, Cash flow, Trips and 12-month forecast tabs; code split into `css/` and `js/` files and formatted; the forecast can start from the Cash flow closing balance; backup and restore; dropdowns no longer hide long category names; new docs.
 - **v3:** Cash-flow statement, budget vs actual, flow diagram, runway, trips and the flight price check.
 - **v2:** Messier bank exports, a written cleaning log, and accuracy measured on a labelled test set (11.7% → 99.0%).
 - **v1:** The budget wheel, month-to-month comparison and a first CSV import whose accuracy hadn't been measured.
+
+## Mobile app and API
+
+An iPhone-style app ([`mobile/`](mobile/README.md)) with accounts and a PostgreSQL-backed API ([`server/`](server/README.md)). The web app above still works on its own, with no server.

@@ -6,7 +6,7 @@
  * owns one part of the page; render() at section 3 redraws them all after any change.
  * Text from the user or from an imported file goes through esc() before it is put into HTML.
  */
-/* global readBackup, series, netHistory, backtest, forecastBand, whatIf, whatIfPct, sqlExport, SQL_EXPORT_FILE, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
+/* global readBackup, series, netHistory, backtest, forecastBand, whatIf, pctForAmount, clampPct, sqlExport, SQL_EXPORT_FILE, cashFlow, runway, budgetVsActual, flowNodes, tripCalc, tripOutflows, fitFareModel, fareRef, fareVerdict, priceLog, isFixed */
 (function () {
   // ---------------------------------------------------------------------------
   // 1. Saved data
@@ -2400,20 +2400,14 @@
   FK.forEach(function (k) {
     document.getElementById('fc-' + k).value = fc[k];
   });
-  // Each what-if change has a slider (-50% to +50%) and a number box beside it (-100% to +100%).
-  // The box holds the exact value; the slider follows it, stopping at its end for bigger values.
-  function setWhatIf(k, v) {
-    document.getElementById('wi-' + k).value = v;
-    document.getElementById('wi-' + k + '-n').value = v;
-  }
-  WK.forEach(function (k) {
-    setWhatIf(k, fc.wi[k]);
-  });
   function m2(n) {
     return (n < 0 ? '-' : '') + money(Math.abs(n));
   }
+  function round2(v) {
+    return Math.round(v * 100) / 100;
+  }
   function pctSigned(v) {
-    return (v > 0 ? '+' : '') + v + '%';
+    return (v > 0 ? '+' : '') + round2(v) + '%';
   }
   function shortLbl(ym) {
     var p = ym.split('-');
@@ -2424,9 +2418,27 @@
       var v = parseFloat(document.getElementById('fc-' + k).value);
       fc[k] = isNaN(v) ? 0 : v;
     });
-    WK.forEach(function (k) {
-      fc.wi[k] = whatIfPct(document.getElementById('wi-' + k + '-n').value, fc.wi[k]);
-    });
+  }
+  // A what-if can be set by its slider, its percent box or its dollar box. fc.wi keeps the percentage;
+  // the sliders can't, because they stop at 50% either way and move in whole steps.
+  function readWhatIf(el) {
+    var m = /^wi-(inc|rent|other)(-pct|-amt)?$/.exec(el.id),
+      v = parseFloat(el.value);
+    if (!m || isNaN(v)) return; // empty or half-typed: keep the last value
+    var p =
+      m[2] === '-amt' ? pctForAmount(v, whatIf(state.income, state.expenses, catOf, RENT_CAT, {})[m[1]]) : clampPct(v);
+    if (p !== null) fc.wi[m[1]] = p;
+  }
+  // Show the same value in all three controls, leaving alone the box being typed in.
+  function showWhatIf(k, amount, hasBase) {
+    var put = function (id, v) {
+      var el = document.getElementById(id);
+      if (el !== document.activeElement) el.value = v;
+    };
+    document.getElementById('wi-' + k).value = fc.wi[k];
+    put('wi-' + k + '-pct', round2(fc.wi[k]));
+    put('wi-' + k + '-amt', hasBase ? amount : '');
+    document.getElementById('wi-' + k + '-amt').disabled = !hasBase;
   }
   function forecast() {
     var out = document.getElementById('fcSvg');
@@ -2708,18 +2720,18 @@
   }
   // The what-if panel: each slider's effect in dollars, and the month, runway and forecast it leads to.
   function renderWhatIf(inc, exp, wi, base, alt, neg) {
-    var rentNow = 0;
-    state.expenses.forEach(function (x) {
-      if (catOf(x) === RENT_CAT) rentNow += x.amt;
-    });
+    var now = whatIf(state.income, state.expenses, catOf, RENT_CAT, {}),
+      rentNow = now.rent;
     var labels = {
       inc: money(Math.round(wi.inc)) + ' a month',
       rent: rentNow ? money(Math.round(wi.rent)) + ' a month' : 'no ' + RENT_CAT + ' items this month',
       other: money(Math.round(wi.other)) + ' a month'
     };
     WK.forEach(function (k) {
-      document.getElementById('wi-' + k + '-o').textContent = labels[k];
-      document.getElementById('wi-' + k).setAttribute('aria-valuetext', pctSigned(fc.wi[k]) + ', ' + labels[k]);
+      showWhatIf(k, wi[k], now[k] > 0);
+      var t = pctSigned(fc.wi[k]) + ', ' + labels[k];
+      document.getElementById('wi-' + k + '-o').textContent = t;
+      document.getElementById('wi-' + k).setAttribute('aria-valuetext', t);
     });
     var fund = +FL.fund || 0,
       rNow = runway(fund, { outflow: exp }).all,
@@ -2757,7 +2769,7 @@
   }
   document.getElementById('wiReset').addEventListener('click', function () {
     WK.forEach(function (k) {
-      setWhatIf(k, 0);
+      fc.wi[k] = 0;
     });
     forecast();
   });
@@ -2825,20 +2837,13 @@
     if (g) g.style.display = 'none';
   });
   document.addEventListener('input', function (e) {
-    var id = e.target.id || '',
-      m = id.match(/^wi-(inc|rent|other)(-n)?$/);
-    // Dragging a slider writes its value into the box; typing in the box moves the slider.
-    if (m && !m[2]) document.getElementById(id + '-n').value = e.target.value;
-    if (m && m[2]) {
-      var v = whatIfPct(e.target.value, null);
-      if (v !== null) document.getElementById('wi-' + m[1]).value = v;
-    }
-    if (id.indexOf('fc-') === 0 || m) forecast();
+    if (!e.target.id || (e.target.id.indexOf('fc-') !== 0 && e.target.id.indexOf('wi-') !== 0)) return;
+    readWhatIf(e.target);
+    forecast();
   });
-  // When a box is left empty, too big or not a number, show the value the forecast is using.
-  document.addEventListener('change', function (e) {
-    var m = (e.target.id || '').match(/^wi-(inc|rent|other)-n$/);
-    if (m) setWhatIf(m[1], fc.wi[m[1]]);
+  // On leaving a box, replace anything out of range or left empty with the value actually in use.
+  document.getElementById('whatIf').addEventListener('focusout', function () {
+    setTimeout(forecast, 0);
   });
   // ---------------------------------------------------------------------------
   // 12. Cash flow

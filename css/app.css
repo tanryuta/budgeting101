@@ -950,20 +950,24 @@ form .cat-sel {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.wi-row {
+.wi-exact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.wi-exact label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
 }
-.wi-row input[type='range'] {
-  flex: 1;
-  min-width: 0;
+.wi-exact input {
+  width: 7.5em;
+}
+.wi-sliders input[type='range'] {
+  width: 100%;
   accent-color: var(--ok);
-}
-.wi-row input[type='number'] {
-  width: 5.5em;
-  font-size: 16px;
-  text-align: right;
 }
 #wiStats {
   margin-top: 12px;

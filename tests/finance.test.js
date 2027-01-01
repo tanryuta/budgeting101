@@ -368,14 +368,19 @@ test('whatIf: income, rent and other spending scale separately, and savings rate
   assert.equal(whatIf([], exp, cat, 'Rent & fees', { inc: 0, rent: 0, other: 0 }).rate, null);
 });
 
-test('whatIfPct: a typed what-if percentage is kept between -100 and +100, and half-typed text changes nothing', () => {
-  const { whatIfPct } = load();
-  assert.deepEqual(
-    ['15', '-7.26', '150', '-300', '0', '2,5'].map((t) => whatIfPct(t, 9)),
-    [15, -7.3, 100, -100, 0, 2.5] // rounded to one decimal; a decimal comma also works
-  );
-  assert.deepEqual(
-    ['', '-', 'abc', '.'].map((t) => whatIfPct(t, 9)),
-    [9, 9, 9, 9]
-  ); // keeps the last good value
+test('pctForAmount: a typed dollar amount comes back to the cent through whatIf', () => {
+  const { pctForAmount, whatIf } = load();
+  for (const [base, amount] of [
+    [1500, 1637.45],
+    [3600, 3601],
+    [973, 0.01],
+    [120, 119.99],
+    [9.77, 1637.45]
+  ]) {
+    const w = whatIf([{ amt: base }], [], () => 'x', 'Rent & fees', { inc: pctForAmount(amount, base) });
+    assert.equal(w.inc, amount);
+  }
+  assert.equal(pctForAmount(50000, 1000), 4900); // no upper limit on a typed amount
+  assert.equal(pctForAmount(-5, 1000), -100);
+  assert.equal(pctForAmount(500, 0), null); // nothing to scale
 });
