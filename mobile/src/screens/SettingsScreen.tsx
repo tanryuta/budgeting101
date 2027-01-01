@@ -77,6 +77,8 @@ export default function SettingsScreen({ email }: { email: string }) {
   const renameCategory = () =>
     attempt(async () => {
       if (!picked || !picked.draft.trim() || picked.draft.trim() === picked.name) return setPicked(undefined);
+      // Queued edits still name the old category, so they go first. If any can't be sent, the rename waits too.
+      if (await outbox.flush()) throw new Error('Some changes have not been sent yet. Try again when you are online.');
       await request('PATCH', `/v1/categories/${encodeURIComponent(picked.name)}`, { name: picked.draft.trim() });
       setPicked(undefined);
       await clearCache(); // saved screens still show the old name

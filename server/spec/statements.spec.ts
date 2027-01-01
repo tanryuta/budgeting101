@@ -56,3 +56,11 @@ test('closing the reader refuses files still waiting', async () => {
   await reader.close();
   await refused;
 });
+
+test('a worker that stops answering is replaced, and its file is refused rather than left waiting', async () => {
+  const reader = statementReader(1, { stuckMs: 50 });
+  await assert.rejects(reader.read(bigStatement(), DEFAULT_CATEGORIES), { statusCode: 422, message: /took too long/ });
+  // The stopped worker is not reused: the next file gets a new one and an answer.
+  await assert.rejects(reader.read(bigStatement(), DEFAULT_CATEGORIES), { statusCode: 422 });
+  await reader.close();
+});

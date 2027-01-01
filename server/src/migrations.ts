@@ -34,7 +34,7 @@ export async function migrate(db: Db) {
         await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name]);
         await client.query('COMMIT');
       } catch (e) {
-        await client.query('ROLLBACK');
+        await client.query('ROLLBACK').catch(() => {});
         throw new Error(`Migration ${name} failed, so it was not applied: ${(e as Error).message}`, { cause: e });
       }
       ran.push(name);

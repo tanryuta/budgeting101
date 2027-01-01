@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { withTransaction } from '../db.ts';
 import { HttpError } from '../errors.ts';
 import { lockSettings, readSettings, saveSettings } from '../settings.ts';
+import { DEFAULT_CATEGORIES } from '../logic.ts';
 import { category } from '../shapes.ts';
 import type { RouteContext } from './context.ts';
 
@@ -17,6 +18,9 @@ export const settingsPatch = z.object({
 const RESERVED = ['income', 'total', 'all'];
 const MAX_CATEGORIES = 40;
 const FIXED = ['Other', 'Income'];
+// Built-in categories counted as fixed costs unless the user says otherwise. The same list as
+// FIXED_DEFAULT in js/finance.js, which the web app and the phone use; a test checks they match.
+export const FIXED_BY_DEFAULT = ['Rent & fees', 'Utilities', 'Subscriptions', 'Credit card'];
 const newName = z.object({ name: z.string().trim().min(1).max(24) });
 
 /** Throws if `name` is reserved or already used (ignoring case). `except` is a name it may replace. */
@@ -59,14 +63,18 @@ export function settingsRoutes(app: FastifyInstance, { db, auth }: RouteContext)
       const s = await lockSettings(tx, req.userId);
       if (!s.categories.includes(from)) throw new HttpError(404, 'There is no category with that name');
       checkFree(s.categories, to, from);
+      // Aliases only matter for built-in names, because only those have import rules.
       const original = Object.keys(s.aliases).find((k) => s.aliases[k] === from) ?? from;
-      const { [original]: _, ...aliases } = s.aliases;
-      if (original !== to) aliases[original] = to;
-      const { [from]: wasFixed, ...fixed } = s.fixed;
+      const { [original]: _, [to]: __, ...aliases } = s.aliases;
+      if (original !== to && DEFAULT_CATEGORIES.includes(original)) aliases[original] = to;
+      // Fixed or variable follows the category. A built-in's default is decided by its name, so it is
+      // written down under the new name, or renaming rent would turn it into variable spending.
+      const { [from]: chosen, ...fixed } = s.fixed;
+      fixed[to] = chosen ?? FIXED_BY_DEFAULT.includes(from);
       await saveSettings(tx, req.userId, {
         categories: s.categories.map((c) => (c === from ? to : c)),
         aliases,
-        fixed: wasFixed === undefined ? fixed : { ...fixed, [to]: wasFixed },
+        fixed,
       });
       await tx.query("UPDATE transactions SET category = $3 WHERE user_id = $1 AND category = $2 AND kind = 'expense'", [
         req.userId,

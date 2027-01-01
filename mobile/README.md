@@ -47,7 +47,7 @@ Transparency on, surfaces become solid; with Reduce Motion on, sheets fade inste
 
 Screens show the last answer they received. Adding, editing and deleting are queued and sent in order when the
 server is reachable again. A queued change does not show in the list until it has been sent. Budgets and CSV
-import need a connection.
+import need a connection. Renaming a category sends any queued changes first, because they still use the old name.
 
 ## Card payments
 

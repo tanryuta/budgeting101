@@ -16,7 +16,10 @@ const schema = z.object({
   /** Browser origins allowed by CORS, comma separated. The phone app needs none. */
   WEB_ORIGINS: list,
   /** "true" to trust any proxy, or a comma-separated list of proxy addresses or ranges. */
-  TRUST_PROXY: z.string().default('false'),
+  TRUST_PROXY: z
+    .string()
+    .default('false')
+    .refine((v) => !/^\d+$/.test(v), 'must be true, false or proxy addresses, not a number of hops'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

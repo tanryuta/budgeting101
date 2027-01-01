@@ -16,16 +16,19 @@ export type Queryable = pg.Pool | pg.PoolClient;
  */
 export async function withTransaction<T>(db: Db, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect();
+  let broken: Error | undefined;
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (e) {
-    await client.query('ROLLBACK');
+    // If even ROLLBACK fails, the connection is unusable: keep the first error, which says what went
+    // wrong, and tell the pool to throw this connection away rather than lend it out again.
+    await client.query('ROLLBACK').catch((rollback: Error) => (broken = rollback));
     throw e;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
 

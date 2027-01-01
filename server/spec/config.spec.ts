@@ -20,4 +20,5 @@ test('lists and proxy settings are read', () => {
 test('a bad setting stops start-up and is named', () => {
   assert.throws(() => readConfig({ DATABASE_URL: 'mysql://db/x' }), /DATABASE_URL must be a postgresql:\/\/ address/);
   assert.throws(() => readConfig({ PORT: 'eighty' }), /PORT/);
+  assert.throws(() => readConfig({ TRUST_PROXY: '1' }), /TRUST_PROXY must be true, false or proxy addresses/);
 });

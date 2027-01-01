@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { buildApp } from '../src/app.ts';
-import { connect, migrate } from '../src/db.ts';
+import { connect, migrate, withTransaction } from '../src/db.ts';
 import { pendingMigrations } from '../src/migrations.ts';
+import { FIXED_BY_DEFAULT } from '../src/routes/settings.ts';
 
 const db = connect(process.env.TEST_DATABASE_URL ?? 'postgresql://localhost/budgeting_test');
 const app = buildApp(db, { authLimit: 1000 });
@@ -332,6 +333,10 @@ test('renaming a category moves its transactions, budget and fixed choice, and i
   const settings = (await call('GET', '/v1/settings')).json();
   assert.ok(settings.categories.includes('Groceries') && !settings.categories.includes('Food'));
   assert.deepEqual([settings.fixed, settings.aliases], [{ Groceries: false }, { Food: 'Groceries' }]);
+
+  // Rent stays a fixed cost after a rename, though it was only fixed by default.
+  await call('PATCH', '/v1/categories/Rent%20%26%20fees', { name: 'Rent' });
+  assert.equal((await call('GET', '/v1/settings')).json().fixed.Rent, true);
   const march = (await call('GET', '/v1/summary?month=2026-03')).json();
   assert.deepEqual(march.categories.map((c: any) => c.category), ['Groceries']);
   assert.deepEqual(march.budgets, [{ category: 'Groceries', cents: 40000 }]);
@@ -343,7 +348,7 @@ test('renaming a category moves its transactions, budget and fixed choice, and i
 
   // Renaming back removes the alias; bad renames are refused.
   await call('PATCH', '/v1/categories/Groceries', { name: 'Food' });
-  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, {});
+  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, { 'Rent & fees': 'Rent' });
   assert.equal((await call('PATCH', '/v1/categories/Food', { name: 'transport' })).statusCode, 409);
   assert.equal((await call('PATCH', '/v1/categories/Other', { name: 'Misc' })).statusCode, 400);
   assert.equal((await call('PATCH', '/v1/categories/Nope', { name: 'Misc' })).statusCode, 404);
@@ -357,4 +362,33 @@ test('two categories added at the same moment are both kept', async () => {
   const { categories } = (await call('GET', '/v1/settings')).json();
   for (const name of names) assert.ok(categories.includes(name), name);
   assert.equal(categories.at(-1), 'Other');
+});
+
+test("renaming a category you made to a built-in name gives that name its import rules", async () => {
+  const { call } = await user();
+  await call('DELETE', '/v1/categories/Food');
+  await call('POST', '/v1/categories', { name: 'Pets' });
+  await call('PATCH', '/v1/categories/Pets', { name: 'Food' });
+  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, {});
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  assert.equal((await call('GET', '/v1/transactions?q=SAFEWAY')).json().items[0].category, 'Food');
+});
+
+test('the default fixed categories match the web app', () => {
+  const finance = readFileSync(new URL('../../js/finance.js', import.meta.url), 'utf8');
+  const list = /var FIXED_DEFAULT = (\[[^\]]*\]);/.exec(finance)![1];
+  assert.deepEqual(JSON.parse(list.replace(/'/g, '"')), FIXED_BY_DEFAULT);
+});
+
+test('a change that fails part way saves nothing', async () => {
+  const { email } = await user();
+  const id = (await db.query('SELECT id FROM users WHERE email = $1', [email])).rows[0].id;
+  await assert.rejects(
+    withTransaction(db, async (tx) => {
+      await tx.query("INSERT INTO budgets VALUES ($1, 'Food', 100)", [id]);
+      throw new Error('stop here');
+    }),
+    /stop here/,
+  );
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM budgets WHERE user_id = $1', [id])).rows[0].n, 0);
 });
