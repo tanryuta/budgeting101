@@ -318,3 +318,40 @@ test('every response carries a request id, and a failure names it', async () => 
   await down.close();
   await broken.end();
 });
+
+test('renaming a category moves its transactions, budget and fixed choice, and imports follow', async () => {
+  const { call } = await user();
+  await call('PUT', `/v1/transactions/${randomUUID()}`, tx());
+  await call('PUT', '/v1/budgets/Food', { cents: 40000 });
+  await call('PATCH', '/v1/settings', { fixed: { Food: false } });
+
+  assert.equal((await call('PATCH', '/v1/categories/Food', { name: 'Groceries' })).statusCode, 204);
+  const settings = (await call('GET', '/v1/settings')).json();
+  assert.ok(settings.categories.includes('Groceries') && !settings.categories.includes('Food'));
+  assert.deepEqual([settings.fixed, settings.aliases], [{ Groceries: false }, { Food: 'Groceries' }]);
+  const march = (await call('GET', '/v1/summary?month=2026-03')).json();
+  assert.deepEqual(march.categories.map((c: any) => c.category), ['Groceries']);
+  assert.deepEqual(march.budgets, [{ category: 'Groceries', cents: 40000 }]);
+  await rollupMatches();
+
+  // The built-in grocery rules still apply to the renamed category.
+  await call('POST', '/v1/import', { csv: CHEQUING });
+  assert.equal((await call('GET', '/v1/transactions?q=SAFEWAY')).json().items[0].category, 'Groceries');
+
+  // Renaming back removes the alias; bad renames are refused.
+  await call('PATCH', '/v1/categories/Groceries', { name: 'Food' });
+  assert.deepEqual((await call('GET', '/v1/settings')).json().aliases, {});
+  assert.equal((await call('PATCH', '/v1/categories/Food', { name: 'transport' })).statusCode, 409);
+  assert.equal((await call('PATCH', '/v1/categories/Other', { name: 'Misc' })).statusCode, 400);
+  assert.equal((await call('PATCH', '/v1/categories/Nope', { name: 'Misc' })).statusCode, 404);
+  await rollupMatches();
+});
+
+test('two categories added at the same moment are both kept', async () => {
+  const { call } = await user();
+  const names = ['Pets', 'Gifts', 'Kids', 'Books', 'Garden'];
+  await Promise.all(names.map((name) => call('POST', '/v1/categories', { name })));
+  const { categories } = (await call('GET', '/v1/settings')).json();
+  for (const name of names) assert.ok(categories.includes(name), name);
+  assert.equal(categories.at(-1), 'Other');
+});

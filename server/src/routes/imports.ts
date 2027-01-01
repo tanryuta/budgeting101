@@ -7,7 +7,7 @@ import { matchCards, unmatchedPayments } from '../cards.ts';
 import { withTransaction } from '../db.ts';
 import { HttpError } from '../errors.ts';
 import { readStatement } from '../logic.ts';
-import { readSettings } from '../settings.ts';
+import { importCategories, readSettings } from '../settings.ts';
 import { category } from '../shapes.ts';
 import type { RouteContext } from './context.ts';
 
@@ -32,11 +32,13 @@ export function importRoutes(app: FastifyInstance, { db, auth }: RouteContext, o
 
     api.post('/v1/import', auth, async (req) => {
       const b = body.parse(req.body);
-      const read = readStatement(b.csv, (await readSettings(db, req.userId)).categories);
+      const cats = importCategories(await readSettings(db, req.userId));
+      const read = readStatement(b.csv, cats.names);
       if (!read.rows.length && !read.receipts.length) throw new HttpError(422, 'No transactions found in that file');
       const rows = read.rows.map((r) => ({
         ...r,
-        category: r.kind === 'expense' && Object.hasOwn(b.categories, r.merchant) ? b.categories[r.merchant] : r.category,
+        category:
+          r.kind === 'expense' && Object.hasOwn(b.categories, r.merchant) ? b.categories[r.merchant] : cats.current(r.category),
       }));
       const stats = { found: rows.length, skipped: read.skipped, duplicates: read.duplicates, transfers: read.transfers };
       if (b.preview) return { ...stats, merchants: byMerchant(rows) };

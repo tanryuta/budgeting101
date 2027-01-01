@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { withTransaction } from '../db.ts';
 import { HttpError } from '../errors.ts';
-import { readSettings, saveSettings } from '../settings.ts';
+import { lockSettings, readSettings, saveSettings } from '../settings.ts';
 import { category } from '../shapes.ts';
 import type { RouteContext } from './context.ts';
 
@@ -16,6 +16,14 @@ export const settingsPatch = z.object({
 /** Names that would be confused with the screens' own rows. */
 const RESERVED = ['income', 'total', 'all'];
 const MAX_CATEGORIES = 40;
+const FIXED = ['Other', 'Income'];
+const newName = z.object({ name: z.string().trim().min(1).max(24) });
+
+/** Throws if `name` is reserved or already used (ignoring case). `except` is a name it may replace. */
+function checkFree(categories: string[], name: string, except?: string) {
+  const taken = [...RESERVED, ...categories.filter((c) => c !== except).map((c) => c.toLowerCase())];
+  if (taken.includes(name.toLowerCase())) throw new HttpError(409, 'That category already exists');
+}
 
 export function settingsRoutes(app: FastifyInstance, { db, auth }: RouteContext) {
   app.get('/v1/settings', auth, async (req) => readSettings(db, req.userId));
@@ -26,23 +34,62 @@ export function settingsRoutes(app: FastifyInstance, { db, auth }: RouteContext)
   });
 
   app.post('/v1/categories', auth, async (req, reply) => {
-    const { name } = z.object({ name: z.string().trim().min(1).max(24) }).parse(req.body);
-    const { categories } = await readSettings(db, req.userId);
-    if ([...RESERVED, ...categories.map((c) => c.toLowerCase())].includes(name.toLowerCase()))
-      throw new HttpError(409, 'That category already exists');
-    if (categories.length >= MAX_CATEGORIES) throw new HttpError(400, 'That is the most categories you can have');
-    // "Other" stays last.
-    await saveSettings(db, req.userId, { categories: [...categories.filter((c) => c !== 'Other'), name, 'Other'] });
+    const { name } = newName.parse(req.body);
+    await withTransaction(db, async (tx) => {
+      const { categories, aliases } = await lockSettings(tx, req.userId);
+      checkFree(categories, name);
+      if (categories.length >= MAX_CATEGORIES) throw new HttpError(400, 'That is the most categories you can have');
+      // A built-in name that was renamed away, added back, gets its import rules back.
+      const { [name]: _, ...rest } = aliases;
+      // "Other" stays last.
+      await saveSettings(tx, req.userId, { categories: [...categories.filter((c) => c !== 'Other'), name, 'Other'], aliases: rest });
+    });
+    return reply.code(204).send();
+  });
+
+  /**
+   * Renames a category everywhere it is used: the list, its transactions, its budget and its fixed
+   * or variable choice, in one transaction. Monthly totals follow through the database triggers.
+   */
+  app.patch('/v1/categories/:name', auth, async (req, reply) => {
+    const { name: from } = z.object({ name: category }).parse(req.params);
+    const { name: to } = newName.parse(req.body);
+    if (FIXED.includes(from)) throw new HttpError(400, `${from} cannot be renamed`);
+    await withTransaction(db, async (tx) => {
+      const s = await lockSettings(tx, req.userId);
+      if (!s.categories.includes(from)) throw new HttpError(404, 'There is no category with that name');
+      checkFree(s.categories, to, from);
+      const original = Object.keys(s.aliases).find((k) => s.aliases[k] === from) ?? from;
+      const { [original]: _, ...aliases } = s.aliases;
+      if (original !== to) aliases[original] = to;
+      const { [from]: wasFixed, ...fixed } = s.fixed;
+      await saveSettings(tx, req.userId, {
+        categories: s.categories.map((c) => (c === from ? to : c)),
+        aliases,
+        fixed: wasFixed === undefined ? fixed : { ...fixed, [to]: wasFixed },
+      });
+      await tx.query("UPDATE transactions SET category = $3 WHERE user_id = $1 AND category = $2 AND kind = 'expense'", [
+        req.userId,
+        from,
+        to,
+      ]);
+      // A budget left over under the new name (from a category removed long ago) gives way.
+      await tx.query('DELETE FROM budgets WHERE user_id = $1 AND category = $2', [req.userId, to]);
+      await tx.query('UPDATE budgets SET category = $3 WHERE user_id = $1 AND category = $2', [req.userId, from, to]);
+    });
     return reply.code(204).send();
   });
 
   /** Removing a category moves its spending to Other and drops its budget, all at once. */
   app.delete('/v1/categories/:name', auth, async (req, reply) => {
     const { name } = z.object({ name: category }).parse(req.params);
-    if (name === 'Other' || name === 'Income') throw new HttpError(400, `${name} cannot be removed`);
+    if (FIXED.includes(name)) throw new HttpError(400, `${name} cannot be removed`);
     await withTransaction(db, async (tx) => {
-      const { categories } = await readSettings(tx, req.userId);
-      await saveSettings(tx, req.userId, { categories: categories.filter((c) => c !== name) });
+      const { categories, aliases } = await lockSettings(tx, req.userId);
+      await saveSettings(tx, req.userId, {
+        categories: categories.filter((c) => c !== name),
+        aliases: Object.fromEntries(Object.entries(aliases).filter(([, to]) => to !== name)),
+      });
       await tx.query(
         "UPDATE transactions SET category = 'Other' WHERE user_id = $1 AND category = $2 AND kind = 'expense'",
         [req.userId, name],

@@ -32,7 +32,10 @@ const backup = z.object({
   receipts: z
     .array(z.object({ key: z.string().max(600), date: day, cents: z.number().int().positive(), matched_id: z.uuid().nullable() }))
     .max(20_000),
-  settings: settingsPatch.extend({ categories: z.array(category).max(50).optional() }),
+  settings: settingsPatch.extend({
+    categories: z.array(category).max(50).optional(),
+    aliases: z.record(category, category).optional(),
+  }),
 });
 
 /** Tables holding one user's data, in an order that is safe to empty (rows that point at others go first). */
