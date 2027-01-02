@@ -11,6 +11,8 @@
 <body>
 <main>
   <h1>Budgeting 101</h1>
+  <!-- Shown when a save fails or another tab has saved since this one loaded (js/storage.js). -->
+  <p class="save-warn" id="saveWarn" role="alert" hidden></p>
 
   <div class="views" id="views" role="tablist" aria-label="Sections">
     <button type="button" class="view-tab" role="tab" id="tab-budget" aria-controls="budget" aria-selected="true">Budget</button>
@@ -106,12 +108,12 @@
     <!-- Spending trends and suggestions. Maths in js/trends.js, suggestions in js/advisor.js; method in docs/trends-and-advice.md. -->
     <section class="trends" id="trends" aria-labelledby="trendsH">
       <h3 id="trendsH">If your spending trends continue</h3>
-      <p class="sub">The forecast above repeats one month. This part looks at how each category has moved over your recent months (up to 12, ending with the one you picked) and carries each one on as a straight line, so you can see where a habit of spending a bit more, or a bit less, each month would take you. A trend is called rising or falling only when it is larger than that category's normal month-to-month swing.</p>
+      <p class="sub">The forecast above repeats one month. This part looks at how each category has moved over your recent months (up to 12, ending with the one you picked) and where that leads. A trend is called rising or falling only when it is larger than that category's normal month-to-month swing. The projection doesn't simply carry each straight line on: a line through a few noisy months chases the noise, so it keeps as much of each trend as has actually helped predict your own past months, from all of it down to none.</p>
       <p class="note" id="trStatus"></p>
       <div class="scroll" id="trTable"></div>
       <details class="implog">
         <summary>How well trend lines predicted your past months</summary>
-        <p class="sub">At each past month, three ways of predicting spending were given only the months before it: carrying on the trend line, repeating the last month, and the average so far. Their typical miss is at the bottom.</p>
+        <p class="sub">At each past month, four ways of predicting spending were given only the months before it: the projection this page uses (with its choice of how much trend to keep made again from those earlier months alone), the plain trend line, repeating the last month, and the average so far. Their typical miss is at the bottom.</p>
         <div class="scroll" id="trBacktest"></div>
       </details>
       <h3>Suggestions</h3>
@@ -194,6 +196,7 @@ python -m scripts.run_queries --db outputs/app.db</code></pre>
 <script src="js/trends.js"></script>
 <script src="js/advisor.js"></script>
 <script src="js/backup.js"></script>
+<script src="js/storage.js"></script>
 <script src="js/sqlexport.js"></script>
 <script src="js/app.js"></script>
 <script src="js/tabs.js"></script>

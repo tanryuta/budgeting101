@@ -153,7 +153,7 @@ export default function ForecastScreen({ above }: { above?: ReactNode }) {
 
       {trends.enough && trends.spend && trendPath && (
         <Card title="If spending trends continue"
-          note={`Each category's last ${trends.n} months carried on as a straight line. On your past months a trend line missed next month's spending by ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.trend) : 'n/a'} on average, against ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.same) : 'n/a'} for "same as last month".`}>
+          note={`Each category's last ${trends.n} months, projected with ${trends.model ? trends.model.name : 'a trend line'}: as much of each trend as has helped predict your own past months. On those months it missed next month's spending by ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.tuned) : 'n/a'} on average, against ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.trend) : 'n/a'} for a plain trend line and ${trends.spend.backtest.mae ? dollars(trends.spend.backtest.mae.same) : 'n/a'} for "same as last month".`}>
           <Row first title="Spending in a year" value={dollars(trends.projected![11].value)} detail={`Now ${dollars(now.exp)}. ${trends.spend.clear ? 'A clear trend.' : 'Within normal month-to-month swings.'}`} />
           <Row title="Balance in a year" value={dollars(trendPath[11])} detail={below >= 0 ? `Goes below $0 in ${monthName(addMonths(base.ym, below + 1))}` : `Instead of ${dollars(plan[11])}`} />
           {trends.cats.filter((t) => t.direction !== 'steady').map((t) => (

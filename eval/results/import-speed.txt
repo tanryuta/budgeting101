@@ -1,0 +1,26 @@
+
+descriptions: repeating
+rows         app 1 (ms)    app 2 (ms)
+504                   8            13
+1008                 14            23
+2016                 25            42
+4032                 49            83
+8064                 91           157
+
+descriptions: 43% new
+rows         app 1 (ms)    app 2 (ms)
+504                  12            13
+1008                 22            26
+2016                 38            46
+4032                 75            93
+8064                144           175
+
+descriptions: all new
+rows         app 1 (ms)    app 2 (ms)
+504                  15            14
+1008                 29            28
+2016                 54            50
+4032                107           105
+8064                201           186
+app 1: this branch
+app 2: main before this change (f01f8b9)

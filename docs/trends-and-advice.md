@@ -21,23 +21,38 @@ A trend is called **rising** or **falling** only when |*t*| is above Student's *
 
 At least 3 months are needed. With 2, a line passes through both points exactly and says nothing.
 
-## If the trend continues (`trendForecast`, `spendingTrends`)
+## How much of each trend to believe (`ridgeLine`, `trendErrors`, `pickCandidate`)
 
-Each line is carried on for the next 12 months and never goes below $0. Each month also gets an **80% prediction range**:
+A least-squares line through a few noisy months chases the noise, so the projection doesn't carry the raw line on. It chooses one of seven candidates, from no trend to the full trend:
+
+| Candidate | Predicts |
+| --- | --- |
+| same as last month | the last month repeats |
+| flat at the average | a line with its slope shrunk to 0 |
+| trend line, some % of its slope kept | ridge regression: slope = Σ (x − x̄)(y − ȳ) / (Σ (x − x̄)² + λ), for λ = 256, 64, 16 and 4 |
+| full trend line | λ = 0, the least-squares line above |
+
+The choice is made on your own months. From each past month with at least 3 before it, every candidate sees only the earlier months and predicts 1 and 3 months ahead; the misses are added up over all categories. With a full 12 months, each category makes this choice on its own months instead of the pooled ones. The candidate used is the most cautious one whose average miss is within one standard error of the smallest (the "one standard error rule"), because with few months the smallest miss is partly luck. With no month to test on yet, it uses "same as last month", so no trend is claimed without evidence. The tab names the choice ("Projected with flat at the average…").
+
+The least-squares slope and its *t*-test above still decide whether a category is called rising, falling or steady. Those answer whether there is a trend at all; the chosen candidate answers what to expect next. The reasoning, the options that were rejected, and a simulation of 5,000 households that measures the choice, are in [decision 2 of the decision log](decisions.md#2-spending-trends-are-shrunk-by-as-much-as-your-own-months-justify).
+
+## If the trend continues (`spendingTrends`)
+
+Each category's chosen line is carried on for the next 12 months and never goes below $0. Each month also gets an **80% prediction range**. For a ridge line with penalty λ (λ = 0 is the least-squares line):
 
 ```
-value(x) ± t₀.₉₀(n − 2) × sd × √( 1 + 1/n + (x − x̄)² / Σ (x − x̄)² )
+value(x) ± t₀.₉₀(df) × sd × √( 1 + 1/n + (x − x̄)² × Sxx / (Sxx + λ)² )          Sxx = Σ (x − x̄)²
 ```
 
-The `1` is the scatter of a single month around the line; the other two terms are how unsure the line itself is, which grows the further ahead you look. So the range widens with every month ahead, faster when there are few months of history.
+The `1` is the scatter of a single month around the line; the other two terms are how unsure the line itself is, which grows the further ahead you look, more slowly for a more shrunk line. For "same as last month" the range is a random walk's: the typical month-to-month change × √(months ahead). These ranges don't allow for the bias that shrinking brings, and in the simulation they held less than 80% of the time when spending really was creeping or drifting (see [Limits](#limits)).
 
 For each category the tab shows:
 
 | Column | Rule |
 | --- | --- |
 | Average | Mean of the months used. |
-| Trend | The slope, in dollars a month, and whether it is clear. |
-| In 12 months if it continues | The line's value 12 months after the picked month, with its 80% range. |
+| Trend | The least-squares slope, in dollars a month, and whether it is clear; and, when it differs, the slope the projection uses. |
+| In 12 months, projected | The chosen line's value 12 months after the picked month, with its 80% range. |
 | Over 12 months vs this month | Σ over the 12 months of (projected − this month). The forecast above repeats this month, so this is how much the trend adds to (or takes off) what the forecast assumes. |
 | Budget | The budget from the Cash flow tab, how many of the months went over it, and the first projected month over it ("over now" if this month already is). |
 
@@ -53,19 +68,20 @@ balance(k) = balance(k − 1) + income × (1 + income growth)^(k / 12) − proje
 
 Only spending follows its trend. Income stays as the forecast has it (the picked month, grown by the rate you set), for two reasons: income lines are rarely a habit you can change, and keeping them fixed shows the effect of your spending alone. The expense growth rate is not applied on top, because the trend already carries whatever growth there has been. The tab reports the income trend separately, and the suggestions flag a clearly falling income.
 
-## How well trend lines have done on your months (`trendBacktest`)
+## How well the projection has done on your months (`trendBacktest`)
 
-A straight line fitted to a few months can easily overshoot. So the tab replays three ways of predicting total spending on your own history. At each past month with at least 3 months before it, each method sees only those earlier months:
+The tab replays four ways of predicting total spending on your own history. At each past month with at least 3 months before it, each method sees only those earlier months:
 
 | Method | Prediction |
 | --- | --- |
-| Trend line | The line through the months so far, carried on (never below $0). |
+| This page's projection | The candidate that would have been chosen at that month, from misses on earlier months only, applied to each category and added up. |
+| Plain trend line | The least-squares line through the months so far, carried on (never below $0). |
 | Same as last month | The last month repeats. This is what the 12-month forecast assumes. |
 | Average so far | The mean of the months so far. |
 
-It does this 1 month ahead and 3 months ahead, and reports each method's average miss (mean absolute error, in dollars). The wording on the tab changes with the result: when the trend line has been the worst guide, the tab says to read the trend path as *what could happen if habits carry on*, not as a prediction.
+Rerunning the choice at each month matters: scoring the chosen candidate on the same months it was chosen on would flatter it. It does this 1 month ahead and 3 months ahead, and reports each method's average miss (mean absolute error, in dollars).
 
-**On the example budget** (six made-up months with no real trend), the trend line missed next month's spending by $168 on average, against $67 for "same as last month" and $75 for "average so far". Three months ahead it missed by $493, against $160 and $53. That is the expected result for spending that swings around a steady level: a line chases the swings. It is also why every category in the example reads "steady" and the suggestions don't call any of them rising. On a budget with a genuine creep (say eating out up $40 a month), the trend line wins this test, and the tests check both cases.
+**On the example budget** (six made-up months with no real trend), the projection missed next month's spending by $39 on average, against $168 for the plain trend line, $67 for "same as last month" and $75 for "average so far". That covers only 3 months, so it is a rough check. Before this change the tab projected with the plain trend line, the worst of the four. The simulation in `eval/trend-study.js` is the better evidence: 12 months out, the projection missed less than the plain line in all 10 simulated cases and stayed within 14% of the best simple method in each.
 
 ## Suggestions (`adviceFacts`, `ruleAdvice`)
 
@@ -134,6 +150,8 @@ The checks catch invented numbers and categories. They can't tell whether advice
 - **The range assumes** the months scatter around the line independently and roughly normally. A single unusual month (a big one-off purchase) pulls the line and widens the range.
 - **"Clear" is a 90% test run on every category.** With many categories, expect one to be called rising or falling by chance now and then.
 - **Monthly totals, not habits.** A category can rise because prices rose, not because behaviour changed; the numbers can't tell these apart.
+- **The range is too narrow when spending really is creeping or drifting.** In the simulation the 80% range held 53% to 63% of the time 12 months out in those cases (77% to 90% otherwise), because it leaves out the bias that shrinking a trend brings. Overall it still scores better than the old line's range in all 10 cases; a simple widening was tried and made it worse ([decision 2](decisions.md#follow-up-widening-the-range-from-its-own-misses-tried-measured-not-shipped)).
+- **One choice for all categories until there is a full year.** With fewer than 12 months the shrinkage is chosen on all categories together, so one category that really is creeping among steady ones can be projected flat. With 12 months each category chooses for itself.
 - **Projections never go below $0,** so a fast-falling category stops at $0 instead of going negative, and the total can then differ slightly from one line through total spending.
 
 ## Run it

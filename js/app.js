@@ -17,8 +17,10 @@
   var EXP_COLORS = ['#7a4fb5', '#b25fb0', '#d9779a', '#e59a62', '#9d7bd6', '#c9a227'];
   var state = { income: [], expenses: [] },
     data = null;
+  var savedText = null; // the text as loaded, so a later save can check nobody else changed it
   try {
-    var saved = JSON.parse(localStorage.getItem('budgetWheel') || 'null');
+    savedText = localStorage.getItem('budgetWheel');
+    var saved = JSON.parse(savedText || 'null');
     if (saved && saved.months && saved.months.length) data = saved;
     else if (saved && saved.income && saved.expenses)
       data = {
@@ -95,12 +97,63 @@
       return m.id === data.active;
     })[0] || data.months[0];
   data.active = state.id;
-  function save() {
+  // Saving goes through saveState() in js/storage.js, which reports a failed write instead of
+  // hiding it, and refuses to overwrite changes another tab saved after this one loaded.
+  // `saveSeen` is the text this tab last loaded or wrote; `saveStop` is set once a conflict is
+  // found, so this tab stops saving until the person chooses what to do.
+  var saveSeen = savedText,
+    saveStop = false,
+    saveWarn = document.getElementById('saveWarn');
+  function store() {
     try {
-      localStorage.setItem('budgetWheel', JSON.stringify(data));
-    } catch (e) {}
+      return window.localStorage; // merely reading this property throws when storage is blocked
+    } catch (e) {
+      return null;
+    }
   }
+  function save(force) {
+    if (saveStop && !force) return;
+    var res = saveState(store(), 'budgetWheel', data, saveSeen, force);
+    if (res.ok) {
+      saveSeen = res.seen;
+      saveStop = false;
+      showSaveProblem(null);
+    } else {
+      if (res.reason === 'conflict') saveStop = true;
+      showSaveProblem(res);
+    }
+    return res;
+  }
+  function showSaveProblem(res) {
+    if (!saveWarn) return;
+    saveWarn.hidden = !res;
+    if (!res) return;
+    saveWarn.innerHTML =
+      '<span>' +
+      esc(saveProblem(res)) +
+      '</span>' +
+      (res.reason === 'conflict'
+        ? ' <button type="button" data-save="reload">Reload</button> <button type="button" data-save="keep">Keep this tab’s version</button>'
+        : '');
+  }
+  if (saveWarn)
+    saveWarn.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-save]');
+      if (!b) return;
+      if (b.getAttribute('data-save') === 'reload') location.reload();
+      else save(true);
+    });
+  // Another tab saving fires a storage event here, so the warning shows before this tab even tries.
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'budgetWheel' && e.newValue !== saveSeen && e.newValue !== JSON.stringify(data)) {
+      saveStop = true;
+      showSaveProblem({ reason: 'conflict', bytes: 0 });
+    }
+  });
   function money(n) {
+    // Rounded to the cent first, and `|| 0` turns -0 into 0, so a total that is a hair below zero
+    // (or exactly -0) never shows as "$-0".
+    n = Math.round(n * 100) / 100 || 0;
     return '$' + n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
   function esc(s) {
@@ -108,10 +161,9 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // Exact to the cent (sumAmts in js/finance.js), so equal totals compare as equal.
   function sum(a) {
-    return a.reduce(function (t, x) {
-      return t + x.amt;
-    }, 0);
+    return sumAmts(a);
   }
 
   // ---------------------------------------------------------------------------
@@ -598,7 +650,10 @@
     var o = {};
     a.forEach(function (x) {
       var c = catOf(x);
-      o[c] = (o[c] || 0) + x.amt;
+      o[c] = (o[c] || 0) + toCents(x.amt);
+    });
+    Object.keys(o).forEach(function (c) {
+      o[c] /= 100;
     });
     return o;
   }
@@ -1475,7 +1530,14 @@
       curN = 0,
       hk = imp.hdr.join('|').toLowerCase(),
       firstDup = null,
-      dateEv = '';
+      dateEv = '',
+      // Memos for the three per-row text steps. Statements repeat the same descriptions (the same
+      // shop, the same subscription) many times, and all three steps give the same answer for the
+      // same text, so each distinct description is worked out once. See decision 5.
+      memo = { clean: {}, norm: {}, guess: {} },
+      once = function (table, fn, key) {
+        return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : (table[key] = fn(key));
+      };
     imp.tx = [];
     imp.xfer = [];
     if (m.dec !== 'auto') imp.dec = m.dec;
@@ -1582,17 +1644,19 @@
         return;
       }
       seen[key] = 1;
-      var cl = clean(raw),
-        nm = norm(raw);
+      var cl = once(memo.clean, clean, raw),
+        nm = once(memo.norm, norm, raw);
       if (sp < 0 && XFER.test(cl)) {
         imp.xfer.push(raw);
         return;
       }
       var o = mer[nm] || (mer[nm] = { n: 0, net: 0, raw: raw, v: {}, ex: {} }),
-        g = guessWhy(cl);
+        g = once(memo.guess, guessWhy, cl);
       if (/\b(refund|return|reversal|erstattung)\b/.test(cl)) o.rf = 1;
       o.n++;
-      o.net += sp;
+      // Net kept in whole cents (o.nc) so a purchase and its exact refund net to 0, not -1e-13.
+      o.nc = (o.nc || 0) + Math.round(sp * 100);
+      o.net = o.nc / 100;
       o.v[g[0]] = (o.v[g[0]] || 0) + 1;
       o.src = o.src || {};
       o.src[g[0]] = g[1];
@@ -2087,7 +2151,7 @@
       var inc = isInc(imp.mer[t.nm]),
         b = by[t.ym] || (by[t.ym] = {}),
         k = (inc ? 'i|' : 'e|') + t.nm;
-      b[k] = (b[k] || 0) + t.sp;
+      b[k] = (b[k] || 0) + Math.round(t.sp * 100); // whole cents
     });
     var yms = Object.keys(by).sort();
     if (!yms.length) return;
@@ -2102,7 +2166,7 @@
       Object.keys(by[ym]).forEach(function (k) {
         var inc = k.charAt(0) === 'i',
           nm = k.slice(2),
-          v = Math.round((inc ? -by[ym][k] : by[ym][k]) * 100) / 100;
+          v = (inc ? -by[ym][k] : by[ym][k]) / 100;
         if (v <= 0) return;
         var list = inc ? mo.income : mo.expenses,
           ex = list.filter(function (x) {
@@ -2698,7 +2762,10 @@
     var o = {};
     state.expenses.forEach(function (x) {
       var c = catOf(x);
-      o[c] = (o[c] || 0) + x.amt;
+      o[c] = (o[c] || 0) + toCents(x.amt);
+    });
+    Object.keys(o).forEach(function (c) {
+      o[c] /= 100;
     });
     return o;
   }
@@ -2736,7 +2803,15 @@
       (sp.clear
         ? ', a clear trend.'
         : ', which is within its normal month-to-month swing, so it may not be a real trend.') +
-      ' If every category keeps its own trend, spending reaches about <b>' +
+      ' Projected with <b>' +
+      esc(tr.model.name) +
+      '</b>' +
+      (tr.model.perCategory
+        ? ' (for each category, the most cautious choice that has predicted its own months about as well as the best)'
+        : tr.model.scored
+          ? ' (the most cautious choice that has predicted your own months about as well as the best)'
+          : ' (there are no past months to test on yet, so no trend is assumed)') +
+      ', spending reaches about <b>' +
       money(Math.round(last.value)) +
       '</b> a month by ' +
       esc(ymLabel(yms[n - 1])) +
@@ -2753,22 +2828,22 @@
       (neg >= 0 ? ', going below $0 in ' + esc(ymLabel(yms[neg])) : '') +
       '. ' +
       (b1.n
-        ? 'Tested on your own months, a trend line missed the next month’s spending by <b>' +
-          money(Math.round(b1.mae.trend)) +
+        ? 'Tested on your own months, this projection missed the next month’s spending by <b>' +
+          money(Math.round(b1.mae.tuned)) +
           '</b> on average, against ' +
+          money(Math.round(b1.mae.trend)) +
+          ' for a plain trend line, ' +
           money(Math.round(b1.mae.same)) +
           ' for “same as last month” and ' +
           money(Math.round(b1.mae.mean)) +
           ' for “average so far”' +
-          (b1.best === 'trend'
-            ? ', so trends have been the better guide for you.'
-            : ', so read the trend path as what could happen if habits carry on, not as a prediction.') +
+          (b1.best === 'tuned' ? '.' : ', so treat the projection as a rough guide rather than a prediction.') +
           (b1.n < 6 ? ' That test covers only ' + b1.n + ' months, so it is a rough check.' : '')
         : '');
     box.innerHTML =
       '<table class="cmp"><tr><th>Category</th><th>Average</th><th>This month</th><th>Trend</th><th>In ' +
       n +
-      ' months if it continues</th><th>Over ' +
+      ' months, projected</th><th>Over ' +
       n +
       ' months vs this month</th><th>Budget</th></tr>' +
       tr.cats
@@ -2783,6 +2858,9 @@
             '</td><td>' +
             perMonth(c.slope) +
             (c.direction === 'steady' ? (Math.round(c.slope) ? ' (not clear)' : '') : ', <b>' + c.direction + '</b>') +
+            (Math.round(c.slopeUsed) !== Math.round(c.slope)
+              ? ' <span class="sub">(projection uses ' + perMonth(c.slopeUsed) + ': ' + esc(c.model) + ')</span>'
+              : '') +
             '</td><td>' +
             money(Math.round(c.last.value)) +
             ' <span class="sub">(' +
@@ -2821,6 +2899,10 @@
               '</td><td>' +
               money(Math.round(r.actual)) +
               '</td><td>' +
+              money(Math.round(r.tuned)) +
+              ' <span class="sub">(' +
+              esc(r.tunedWith) +
+              ')</span></td><td>' +
               money(Math.round(r.trend)) +
               '</td><td>' +
               money(Math.round(r.same)) +
@@ -2832,10 +2914,12 @@
           .join('');
       };
     bt.innerHTML = b1.n
-      ? '<table class="cmp"><tr><th>Month predicted</th><th>How far ahead</th><th>Actual spending</th><th>Trend line</th><th>Same as last month</th><th>Average so far</th></tr>' +
+      ? '<table class="cmp"><tr><th>Month predicted</th><th>How far ahead</th><th>Actual spending</th><th>This page’s projection</th><th>Plain trend line</th><th>Same as last month</th><th>Average so far</th></tr>' +
         rowsOf(b1, '1 month ahead') +
         rowsOf(b3, '3 months ahead') +
         '<tr><th scope="row">Typical miss</th><td>1 month ahead</td><td></td><td>' +
+        money(Math.round(b1.mae.tuned)) +
+        '</td><td>' +
         money(Math.round(b1.mae.trend)) +
         '</td><td>' +
         money(Math.round(b1.mae.same)) +
@@ -2844,6 +2928,8 @@
         '</td></tr>' +
         (b3.n
           ? '<tr><th scope="row">Typical miss</th><td>3 months ahead</td><td></td><td>' +
+            money(Math.round(b3.mae.tuned)) +
+            '</td><td>' +
             money(Math.round(b3.mae.trend)) +
             '</td><td>' +
             money(Math.round(b3.mae.same)) +
@@ -3905,7 +3991,7 @@
     restoreBtn.textContent = 'Restore pasted backup';
   }
   function showBackup() {
-    backupText.value = JSON.stringify(data);
+    backupText.value = makeBackup(data);
     resetRestore();
   }
   document.getElementById('backup').addEventListener('toggle', function (e) {
@@ -3934,10 +4020,10 @@
   });
   restoreBtn.addEventListener('click', function () {
     if (pendingRestore) {
-      try {
-        localStorage.setItem('budgetWheel', JSON.stringify(pendingRestore));
-      } catch (e) {
-        backupSay('This browser would not save the backup, so nothing was changed.');
+      // A restore replaces everything on purpose, so it overwrites whatever another tab saved.
+      var res = saveState(store(), 'budgetWheel', pendingRestore, saveSeen, true);
+      if (!res.ok) {
+        backupSay('Nothing was changed. ' + saveProblem(res));
         return;
       }
       location.reload();
@@ -3951,7 +4037,17 @@
     pendingRestore = r.data;
     restoreBtn.classList.add('confirm');
     restoreBtn.textContent = 'Replace everything with this backup?';
-    backupSay('The backup holds ' + r.summary + '. Press again to replace what is saved in this browser.');
+    backupSay(
+      'The backup holds ' +
+        r.summary +
+        '. ' +
+        (r.check === 'match'
+          ? 'Its check code matches, so it is exactly as Budgeting 101 made it. '
+          : r.check === 'changed'
+            ? 'Its check code does not match, so it has been changed since Budgeting 101 made it, by an edit or while being copied. If you edited it on purpose, that is fine; otherwise compare its amounts with what you expect first. '
+            : '') +
+        'Press again to replace what is saved in this browser.'
+    );
   });
 
   // ---------------------------------------------------------------------------

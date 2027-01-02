@@ -990,7 +990,18 @@ form .cat-sel {
   white-space: pre;
 }
 
-/* 11. Backup and export to SQL */
+/* 11. Backup and export to SQL, and the warning shown when a save fails (js/storage.js) */
+.save-warn {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
+.save-warn button {
+  margin: 6px 6px 0 0;
+}
 .backup {
   margin-top: 22px;
 }
